@@ -1,0 +1,17 @@
+{
+ "picture": "references/hero/pose_three_quarter_cut.png",
+ "centre": [
+  0,
+  0,
+  2.4000000953674316
+ ],
+ "yaw": -0.030044442252115878,
+ "pitch": -0.03868665641467428,
+ "roll": 0.004364737219120722,
+ "scale": 274.81013193102035,
+ "cx": 496.96422585078926,
+ "cy": 291.5015003014589,
+ "persp": 0.12058293247059232,
+ "overlap": 0.9097016930932545,
+ "about": "made at real size, turned into the 3.3 m body"
+}
