@@ -1,0 +1,19 @@
+{
+ "about": "How scripts/48 and scripts/34 clean the hero's body. Units: the body stands 3.3 m tall while it is cleaned and painted (scripts/47 brings it to real size), except in 'watch', which is in real metres.",
+ "watch": {"scale": 2.0, "from": [0.336, -0.190, 1.030], "to": [0.416, -0.225, 0.918], "around": 0.10, "rings": 14, "overlap": 0.006, "tuck": 0.0006},
+ "title": "Hero: cleaning the body",
+ "drop_above": [2.86, 0.28, 0.117],
+ "collar_cut": {
+  "rim_about": "height of the collar all around: angle from the front (plus = his left) and height",
+  "rim": [[-180, 2.870], [-160, 2.868], [-140, 2.866], [-120, 2.860], [-100, 2.848], [-80, 2.828], [-60, 2.810], [-40, 2.792], [-20, 2.788], [0, 2.792], [20, 2.810], [40, 2.826], [60, 2.842], [80, 2.854], [100, 2.860], [120, 2.868], [140, 2.862], [160, 2.876]],
+  "middle": [0, 0.062], "below": 0.012, "neck_within": 0.86,
+  "lining": [[0.010, 0.002], [0.016, 0.02], [0.020, 0.09]]},
+ "detail": [
+  {"box": [[0.74, -9, -9], [9, 9, 9]], "weight": 0.28},
+  {"box": [[-9, -9, -9], [-0.74, 9, 9]], "weight": 0.28},
+  {"box": [[-0.17, -0.12, 2.62], [0.17, 0.26, 9]], "weight": 0.25},
+  {"box": [[-9, -9, -9], [9, 9, 0.24]], "weight": 0.55}
+ ],
+ "margin_method": "ADD",
+ "margin": 0.0015
+}

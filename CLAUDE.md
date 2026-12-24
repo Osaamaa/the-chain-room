@@ -1,0 +1,196 @@
+# 3D game project
+
+We build 3D models in Blender with Python, then a small game around them.
+Guide we follow: https://x.com/semichenkko/status/2125607927939551327 (route: Setup C, headless).
+Characters: https://x.com/0xKense1/status/2118717647357395170
+Game building: https://x.com/rewind02/status/2110309991919853638
+
+## The game (decided by Osama 2026-12-24)
+
+- A web game: one link that works on a laptop and on a phone. Every room, menu and control must work on both.
+- Realistic look, not cartoon.
+- An original hero with a wrist device that turns him into monsters. Inspired by Ben 10, but no copied names, looks or logos.
+- Every action needs a keyboard and mouse control and a touch control.
+- Starting budget for one room, a guess until it is measured on a real phone: 100,000 triangles on screen, 1k textures, 10 MB for the first load, at least 30 frames per second.
+- Engine: three.js (Osama, 2026-12-24).
+- Design draft: `design/game_design.md` (story, rooms, monsters, picture prompts). Not approved yet. Also proposed only: light baked in Blender, phone held sideways.
+- Rooms start from one ChatGPT picture of the finished look, then grey boxes, models, materials and light. Props start from flat orthographic pictures. Creatures start from one approved look, then one picture in a building pose (arms 45 degrees away, legs apart, empty hands), because the free generators on Hugging Face work from one picture. `microsoft/TRELLIS.2` asks for 360 s of GPU, more than a free account may use (300 s a day). `trellis-community/TRELLIS` runs without an account but gives a weak face. **Use `Upsampler/trellis-2`** (tested 2026-12-24 with the hero): the same model at 1024 asks for only 45 s in its code, took 39 s, and runs without an account through its public API (`/gradio_api/upload`, then `/gradio_api/call/image_to_glb` with picture, seed, "1024", 150000, 2048), so the file is saved straight to `downloads/` on D:. Script: `node scripts/29_make_model_from_picture.mjs PICTURE_cut.png downloads/FOLDER/NAME.glb`. One run counts as 68 s; without an account there is room for one run a day (42 s were left after it, back after 24 hours), a signed-in account has more. When signed in, tools cannot reach the picture box, so Osama puts the picture in. The seconds are fixed in the code of each page: lower settings do not lower them. Before that we used `prithivMLmods/TRELLIS.2-Text-to-3D`: 240 s, so it needs the signed-in account and runs once a day (tested 2026-12-24: after one run 116 s were left, and the page said the limit comes back 24 hours after that run; a brand-new account is refused at once: "240s is larger than the maximum allowed"). Osama puts the picture in the box, and the file lands in Downloads on C:, so move it to `downloads/`. Settings: resolution 1024, 150,000 faces, texture 2048. Its models have a second skin hidden inside (half of the triangles), a few loose bits and open edges: remove those before bones. Cut the background with `scripts/30_cut_background.py` first (for clothes in any colour: `plain 0.875`, where 0.875 is the height at which white shoes start): the site would otherwise use a background tool with a non-commercial licence.
+
+## Running Blender
+
+- Blender 5.2.6: `D:/Blender/app/blender-5.2.6-windows-x64/blender.exe`
+- Always run it in the background, from the project folder (Git Bash):
+
+```bash
+export TEMP='D:\Blender\tmp' TMP='D:\Blender\tmp'
+/d/Blender/app/blender-5.2.6-windows-x64/blender.exe -b --factory-startup --python-exit-code 1 --python scripts/NAME.py -- ARGS
+```
+
+- To work on an existing file, put `file.blend` right after `-b` and keep the other flags.
+- Every step is its own `.py` file in `scripts/`. Never edit a `.blend` by hand.
+- Don't open the Blender window or use the Blender MCP: tested 2026-12-24, Blender refuses to open its window on this graphics card (Intel HD 4600, 20.19.15.5171: no `ARB_shader_draw_parameters`). Background runs work and give the same models.
+- Don't use Sculta/Forma. We decided on Blender only.
+
+## This PC
+
+- 2 cores, 8 GB RAM, no NVIDIA card. C: is nearly full, so everything goes on D:.
+- Render with Cycles on the CPU, never EEVEE, with `os.cpu_count() - 1` threads.
+- Measured: 640x480 at 32 samples takes about 21 s. Use small drafts while fixing, and one 768 px render for the final check.
+- Run one render at a time.
+- Check numbers on flat-colour renders (about 3 s each). Shaded renders are only for looking (6-28 s each), so make few of them and keep each build run near one minute. `-- full quick` runs every check and exports, without the shaded renders (about 65 s with the viewer open).
+- Rooms: `parts/chain_room.parts.json` (metres) and `scripts/20_build_chain_room.py` (about 60 s, or 10 s with `-- quick`). It compares the room with the picture from the same camera, which `scripts/19_fit_room_camera.mjs` worked out. After a change in the room or in `game/`, run `game/test_room.js` from the console of the game page, a fresh page for each: `randomWalk(15000, SEED)` with several seeds (nobody may leave the room, stand inside something, or see through a wall; one seed is not enough, it missed a real bug), `blows()`, `tooStrong()`, `changes()`, `cameraRides(FORM)`, `turns(FORM, "open")`, `turns(FORM, "step")`, and for `"hero"` and `"haddad"` each `crates(FORM)`, `thuds(FORM)`, `feet(FORM)`, `arms(FORM)`, `speed(FORM)`, `stepsUp(FORM, TIMES, SEED, PUSH)` (over the platform; PUSH 0.33 walks) and `overChains(FORM, TIMES, SEED, PUSH)`. `randomWalk` starts with Haddad in his chains; a third value `true` starts with the puzzle over, so run both. All tests with a `FORM` skip the puzzle by themselves (`game.captive.skip()`). `freeing({ seed, order, dt })` plays the whole puzzle with stick and buttons, `tooClose(TIMES, SEED)` walks straight up to Haddad. `Film` draws a strip of pictures over the page. `trace(FORM, FROM, TO, ANGLE, PUSH)` lists one walk over the edge picture by picture. It stops the game loop, so refresh before playing. The browser stops pages in the back: test real keys and clicks with the tab in front.
+- The finished look of a room sits on top of its grey boxes and never changes what bodies bump into. For the chain room:
+  1. `21_dress_chain_room.py` (6 s): shapes. Big flat surfaces share one light picture (the atlas), small things keep their light in their own corners. Things that break are built from the pieces they break into.
+  2. `22_light_chain_room.py -- full` (8 minutes, run it in the background; `draft` 50 s): works out lamp, sky and way out apart. `full sky` or `full only=iron,crates` does only that part again (`only=crates` after every run of step 1: 10 s). Needed after a change of shapes or lights, not for colours.
+  3. `23_paint_chain_room.py -- materials marks light` (about 15 s, 40 s, 15 s): packs the pictures, draws dirt, cracks and water, takes the noise out. It uses Cycles for the noise, because the compositor gives broken pictures on this graphics card.
+  4. `24_export_chain_room.py`: `models/chain_room_look/room.glb` with 20 bytes a point, read back and compared.
+  `game/room_look.js` gives the lights their colour and strength, so most tuning needs no Blender. `likeThePicture()` in `game/test_room.js` shows the room from the camera of the reference picture.
+- Speed: `keepUp()` in `game/main.js` lowers the sharpness when the device is slow (under 45 fps), and takes it back if that did not help. The Browser pane slows down pages while it is hidden, so its fps mean nothing: measure the graphics card with `EXT_disjoint_timer_query_webgl2`. Chain room 2026-12-24 on this laptop: about 10 ms a picture at 1280x720, 81,500 triangles, 26 draws, 6.9 MB for the whole game (3.9 MB packed). With the hero (same day): 98,462 triangles at the start of the room, where everything is in sight, 9.25 MB for the whole game before packing. With his watch: 99,881 triangles, 9.37 MB, and 0.15 ms more a picture. With the light Haddad: 80,637 triangles at the start of the room, 8.64 MB. With the change: 8.69 MB, about 10 to 11 ms a picture, and the flash takes no longer. Not measured on a phone.
+- Downloaded pictures stay raw in `downloads/polyhaven` (CC0). The game only gets the packed ones.
+- Finished example: `scripts/10_build_crate.py` builds, checks and exports. `scripts/11_check_crate_export.py` reads the exports back.
+
+## The link (2026-12-24)
+
+The game is online as a claude.ai artifact: https://claude.ai/artifact/X42Na45wsNY3o9taezfY6f (slug `f35e3c8f-d546-40e5-8a12-cf815ef30d04`). Osama opened it to everyone on 2026-12-24 (`read` is `public`). To bring a new version online:
+
+1. `node scripts/60_make_link_version.mjs` collects the 40 files a player needs in `link/` (9.7 MB): `index.html` at the top, no tests, no numbers for testing. Never edit `link/` by hand.
+2. Try it with a small server that has the limits of the host (nothing from outside, no `fetch` of `blob:` or `data:`), on a computer screen and at phone size.
+3. `publish_files` of the `claude-artifacts` server with the slug, the live version from `get_artifact`, `shared_live: "public"` and `artifact_title: "The Chain Room"`. Every new version reloads the page of whoever is playing.
+
+The host gives no `.glb` to visitors of a public link. So in `link/` a model is a `.json` (glTF text with its numbers inside) and its pictures are files next to it. `game/models.js` loads a `.glb`; in `link/` its place is taken by `game/models_link.js`. The script compares every list of numbers with the `.glb`.
+
+Measured 2026-12-24: the puzzle runs to its end with the limits of the host, and the page opens from claude.ai itself. Not tried: a real phone, a visitor without an account, the mouse inside the frame of claude.ai.
+
+## The repo (2026-12-24)
+
+Everything is on GitHub, public: https://github.com/Osaamaa/the-chain-room (branch `main`). `.gitignore` leaves out `backups/`, `link/` and the big in-between files that the scripts make again. Anything pushed can be read by everyone: nothing personal, no keys. Commits carry the GitHub no-reply address, not his email. Commit and push only when Osama asks.
+
+## Folders
+
+- `design/` the game design and the prompts for pictures
+- `references/` flat reference pictures, one view per file
+- `parts/` one `NAME.parts.json` per model
+- `scripts/` Blender scripts. `live_view.py` sends a running build to the viewer page.
+- `models/` exported GLB and FBX files
+- `renders/` pictures to check
+- `downloads/` files from outside, each in its own folder, never edited. `scripts/31_inspect_creature.py` measures a creature, `scripts/32_place_creature.py` saves it to `models/` at its real height. Open one model with `/viewer/?model=NAME`.
+- `game/` the game itself (three.js). Open http://localhost:8123/game/ (same server as the viewer). It loads rooms from `models/`. Position, size and behaviour of things come from the custom properties `solid` and `role` in the room file. `game/creature.js` plays any creature with the clips `idle`, `walk` and `hit`: things break when the fist touches them, not after a fixed time, the walk plays as fast as the body moves, and the arms fold in next to walls.
+- `link/` the version behind the link, written by script 60
+- `viewer/` three.js page to look at a model. Run `node viewer/serve.mjs`, then open http://localhost:8123/viewer/. It is only a viewer, not the game. Osama watches builds there, so every build script calls `live_view.start`, `part` after each part, `note` and `finish`.
+
+## Model rules
+
+- Units: metres. Origin at the base centre. Forward is -Y.
+- Budget: 2,000 triangles per prop.
+- Max 3 materials, flat colours unless Osama says otherwise.
+- Bevel hard edges. Apply modifiers before export.
+- Code for anything you could measure with a ruler. Never build characters or animals out of code shapes.
+
+## Steps for every prop
+
+1. **Reference:** orthographic views (side, front, top), no perspective, white background, no shadows, same scale. If a size is missing, ask for it.
+2. **Numbers first:** write `parts.json` with every part's start and end along the length in cm, height, width, colour and the part it attaches to. Show it and wait for Osama's OK before modelling.
+3. **One part at a time:** build it, render it from the same view as the reference, side by side, and list the differences in cm.
+4. **Max 3 fix rounds** per part, then stop and show Osama.
+5. **Assembly check:** gap between every part and its parent (must be 0), total triangles, size against `parts.json`, renders from front, side and 3/4.
+6. **Export** GLB and FBX, read them back and compare size and triangles, as `scripts/01_test_export.py` does.
+
+Judge by numbers, not by "looks good". Open every render and look at it before reporting.
+
+## Characters (later)
+
+- Reference sheet: front, side and back, A-pose, empty hands.
+- Clean before adding bones: face forward, feet on 0, merge vertices, fix normals, reduce triangles on a copy.
+- Split into parts (head, torso, arms, coat). Read joints from a grid render into `joints.json`. Use Mixamo bone names.
+- Torso and coat get 0 weight on arm bones. Hands are 100% on hand bones.
+- All clips start from one rest pose. Check foot slide and loop seams in numbers.
+- FBX for rigged models: Apply Transform off, Add Leaf Bones off, scale 1.
+
+Cleaning a generated creature (Haddad, about 2 minutes in all; working files in `models/work/NAME/`):
+
+1. `32_place_creature.py`: real height, feet on 0.
+2. `34_clean_creature_shape.py -- models/haddad_try2.glb haddad 30000`: closes the outer skin on a grid (drops the hidden inner skin), reduces, unwraps, copies colour and wrinkles.
+3. `33_fit_creature_camera.py -- models/work/haddad/shape.blend PICTURE_cut.png models/work/haddad/camera_side.json -45`: finds where the picture was seen from. Judge shape against a picture only from this camera (the horn looked too short from another angle, and was right).
+4. `35_match_picture.py -- models/haddad_try2.glb models/work/haddad/camera_side.json`: lines the picture up with the model patch by patch.
+5. `36_paint_creature.py -- haddad 282,314 side front`: paints from the pictures, saves `models/work/haddad/painted.blend`.
+6. `38_grid_render.py`: grid pictures to read places in metres into `parts/haddad.joints_read.json`.
+7. `39_place_joints.py -- haddad`: puts every joint in the middle of its limb, turns the body to face -Y with the hips over the origin, checks, saves `parts/haddad.joints.json` and `models/work/haddad/turned.blend`.
+8. `40_draw_joints.py -- haddad BODY.png HANDS.png viewer`: draws them, and `/viewer/?model=haddad_joints`.
+9. `41_free_fingers.py -- haddad`: cuts skin that joins two fingers and closes the cuts.
+10. `42_add_bones.py -- haddad none` (about 60 s): makes the skin finer around joints that bend, repaints skin that was hidden in folds (it is black and shows when a joint opens), adds 52 bones, spreads the weights (4 bones a point, hands and feet by rule), and smooths the places where the test poses and the clips (if made) tear the skin.
+11. `43_test_poses.py -- haddad OUT.png POSE:VIEW+VIEW ...`: poses from `parts/haddad.poses.json`, numbers and pictures. OUT = `none` for numbers only. `RightHand@palm` or `RightArm@160` looks closely.
+12. `45_make_clips.py -- haddad none|OUT.png [idle|walk|run|hit]`: makes the clips from `parts/haddad.clips.json`, measures foot slide, loop seam, balance, skin and hands going through the body, draws film strips. Only a run without a clip name saves them. After new weights run it again.
+13. `50_lighten_for_game.py -- haddad` with `parts/haddad.light.json` (80 s): 34,244 -> 15,000 triangles (99% of the skin moves under 1 mm, the face keeps 3,838), pictures drawn again at 2048. After 42 or 45 always run it before 44. 12,000 also passed the checks, but the back looked angular.
+14. `44_export_rigged.py -- haddad`: writes `models/haddad.glb` (bones, clips, and `walk_speed`, `hit_time`, `hit_reach`, `hit_height` as custom properties for the game), `haddad_poses.glb` (test poses, `/viewer/?model=haddad_poses`) and `.blend`, reads them back and compares every pose and clip.
+15. `37_check_creature.py` with 35000 triangles: all checks and `renders/haddad/before_after.png`.
+
+A person (the hero): the body picture alone gives a weak face, so the head is made from its own close picture and put on the body. The generator was too slow for a head at 1024 ("GPU task aborted"): use 512, a head alone still gets about three times finer detail than in the body model. Its skin came out red, so the colour comes from the picture. The head stands 2.4 m tall while it is worked on (about 5 minutes in all):
+
+1. `32_place_creature.py -- downloads/hero_trellis2_1/head_raw.glb work/hero_head/big 2.4 0`.
+2. `34_clean_creature_shape.py -- models/work/hero_head/big.glb hero_head 15000` with `parts/hero_head.clean.json`: also fills the hollow inside, closes slits between locks of hair, cuts the collar off and lets the neck run on down (85 s).
+3. `33_fit_creature_camera.py -- models/work/hero_head/big.glb references/hero/face_three_quarter_cut.png models/work/hero_head/camera_face.json 20`, then `35_match_picture.py -- models/work/hero_head/big.glb models/work/hero_head/camera_face.json refine` twice and once without `refine`.
+4. `46_paint_head.py -- hero_head face` with `parts/hero_head.paint.json` (35 s).
+5. `47_join_head.py`, after the body (below).
+
+The body of the hero stands 3.3 m tall while it is worked on, so the settings made for Haddad fit (about 2 minutes in all):
+
+1. `33_fit_creature_camera.py` and `35_match_picture.py` on `models/hero_try1.glb` with `references/hero/pose_three_quarter_cut.png`; the camera file was then turned into the 3.3 m size (centre x2, scale and persp /2). It is saved, so only needed again for a new body or picture.
+2. `48_remove_watch.py -- models/hero_try1.glb hero_body` with `parts/hero_body.clean.json`: cuts the generated watch off and closes the wrist (5 s).
+3. `34_clean_creature_shape.py -- models/work/hero_body/big.glb hero_body 15000`: also takes the old head off along the rim of the collar and gives the collar an inner side (35 s).
+4. `49_paint_body.py -- hero_body pose` with `parts/hero_body.paint.json`: skin, jacket, stripes, trousers and shoes each keep their own tone, the arms get the tone of the face (30 s).
+5. `47_join_head.py -- hero models/hero_try4.glb` with `parts/hero.join.json`: turns the body 24 degrees so chest and face look the same way (in the picture he stood turned), puts the head on, tucks the neck into the collar (5 s). Look at the join from behind too. Also saves `models/work/hero/painted.blend`: one skin, 3.3 m tall, for the steps with bones.
+
+`models/hero_try4.glb`: 30,261 triangles (body 14,839, head 15,422), 2.4 MB, 1.65 m, no watch, two materials with 2048 pictures. Three small holes go through the skin (one between two fingers of the left hand, one at the laces).
+
+Joints of the hero: `39_place_joints.py -- hero` (10 s) and `40_draw_joints.py -- hero renders/hero/joints_body.png renders/hero/joints_hands.png viewer`, 65 joints, all checks pass. `parts/hero.joints.json` is in the 3.3 m size, so bones, weights and clips are made at that size too and brought to 1.65 m at the export (`44_export_rigged.py` does that). Hips and knees come from body proportions, because the trousers are loose. The lower half of the fingers is grown together: finger joints come from the tips and the shares of a real hand, and `41_free_fingers.py` cuts the skin. A finer grid in step 34 does not help: it leaks inside through small holes in the generated model and gives a double skin (tried 4 times).
+
+Bones of the hero (after steps 47 and 39, about 1.5 minutes in all, longer while the game is open): `41_free_fingers.py -- hero`, `42_add_bones.py -- hero none`, `43_test_poses.py -- hero OUT.png POSE:VIEW ...`, `44_export_rigged.py -- hero`. What differs from Haddad is in `parts/hero.rig.json`. The generated left hand fell apart when its fingers were cut, so step 41 puts the mirrored right hand in its place (the join is at the wrist, under the watch) and moves the finger joints in `parts/hero.joints.json` along: after step 39 always run 41 again. (Step 41 goes through sets of points in the order of their place in memory: any change of the script, even an unused line, moves a few points or changes a triangle or two at the cuts. Seen with the old script too, 2026-12-24. The same script gives the same result.) Head and jacket are two closed skins, one inside the other; both follow the same rule at the neck, so the neck does not come through the collar. Step 47 closes both with lids. Before there are clips, step 44 writes only `models/hero_poses.glb`.
+
+Clips of the hero: `parts/hero.clips.json` (metres and speeds at the 3.3 m size, so twice the real ones; seconds are real) has `idle`, `walk` (1.15 m/s real), `run` (3.6 m/s real, the speed of the hero in the game) `hit` (a straight right punch that lands at 0.36 s) and `press` (lifts the watch and pushes the dial at 0.43 s). `run` is a function of its own in `45_make_clips.py`, with a moment in the air. In both `walk` and `run` the left foot lands at the start of the clip, so the game can mix them. Order after a change: 45, 42, 45, 50, 54, 44, and 51 and 53 before 54 if the arm itself changed (about 6 minutes in all: run it in the background). `models/hero.glb` also carries `run_speed`.
+
+The light hero for the game: `50_lighten_for_game.py -- hero` with `parts/hero.light.json` (about 100 s) makes `light.blend` from `rigged.blend`: 34,352 -> 17,498 triangles (99% of the skin moves under 0.4 mm real), one pair of 2048 pictures instead of two, with extra room for the face, and shoes without the generated white curve (it looked like the logo of Puma): plain black with a thin orange line along the sole. Scripts 43 and 44 take the newest copy in the row `rigged.blend`, `light.blend` (50), `worn.blend` (54, with the watch): a copy older than the one it was made from does not count, so after 42 always run 50 and 54 again.
+
+The hero in the game (`game/main.js`, `game/creature.js`): `walk` and `run` are mixed by speed with their feet in step, W or a full push of the touch stick runs, Shift or a light push walks. His blow lands by the fist like the one of Haddad: `side` turns him so the fist meets the middle, `step` brings him to the right distance, `low` bends him down to low crates. The cracked wall stops him. Any material made from a loaded one must also take `normalScale`, or the wrinkles are lit upside down.
+
+The watch: `parts/hero_watch.parts.json` (cm at his real size; its `status` line says whether Osama has said yes). `51_measure_wrist.py -- hero hero_watch` measures the arm, checks the numbers against each other and against every clip and pose, and saves `models/work/hero/watch_place.json` (where it sits). `node scripts/52_draw_watch_plan.mjs hero hero_watch` draws it flat on the real outline of the arm: `renders/hero/watch_plan.svg`. After a change in the numbers run both again, then:
+
+1. `53_build_watch.py -- hero hero_watch` (6 s with `quick`, about 90 s with the pictures in `renders/hero/watch_built.png`): builds the 31 parts, checks them against the numbers, writes `models/hero_watch.glb` (1,548 triangles, `/viewer/?model=hero_watch`). Colours sit in the corners of the faces, no pictures.
+2. `54_wear_watch.py -- hero hero_watch` (3 s): hangs it on the bone `LeftForeArm`, lets the skin under the cuff follow only that bone, takes out the 129 triangles nobody can see, and checks every clip and pose for skin that comes through.
+3. `44_export_rigged.py -- hero`: `hero.glb` has 18,917 triangles and 2.15 MB.
+
+In the game `hero.lamps.light(N)` in `game/creature.js` lights the first N of the ten lamps (1 at the start). The dial and the lamps shine by themselves with `toneMapped: false`, or the camera of the room turns the orange yellow. Export the hero before opening the game: the page gives 404 while the file is being written.
+
+The change (`game/change.js` keeps the time and draws the light, `transform()` in `game/main.js` runs it): the clip `press` stops with the finger on the dial (`pushDial`, `letGo` in `creature.js`), the dial goes in 2 mm, the ten lamps light up one after the other, light runs from the watch over the body, and the bodies change places in the flash. The seconds are in `LONG`. Back to the hero the light starts in the chest of Haddad, and the hero appears with his finger still on the watch. Haddad goes into the watch at the end of the puzzle (`to: "watch"`, the hero stays himself). In `45_make_clips.py` `press` works out the right arm from the place of the dial (`models/work/hero/watch_place.json`), so a new watch or arm needs only a new run. The glow of a body is added to the materials of three.js (`Glow.wear`), the light on the room is in the shader of `room_look.js` (`flashAt`, `flashColour`, `wave`); all of it is behind an `if` and off when nobody changes. With "reduce motion" on the device there is no camera move and a weak flash. Tests use `game.swapBodies()` (at once); `changes(TIMES, SEED)` in `game/test_room.js` tests the whole change. Measured 2026-12-24: the bodies change places after 0.93 s (1.3 s the first time, 0.47 s on the way back), and he can move again 0.5 s later; next to a wall a finger goes up to 5 cm into it while he lifts his arm, and the camera can jump once by up to 1 m when a wall is in its way. Pictures: `renders/hero/change_first.jpg`, `change_to_haddad.jpg`, `change_back.jpg`.
+
+Turning (`turnTo()` and `drive()` in `game/main.js`): every body has a top speed for turning (`spin` in `FORMS`), goes where it looks, and turns on the spot first when the way is behind it. Head and chest turn first (`look` in `creature.js`), the feet step round one after the other (`round` in `feet.js`, `pace` seconds a step), and `feet.room()` stops the hips before a leg twists. `turns(FORM, "open" or "step")` in `game/test_room.js` measures it. Measured 2026-12-24: Haddad's shoe turns at most 46 degrees away from his body in the open and 71 at the platform (187 before). Numbers were not enough here: a film strip showed a body without its upper half that no test had seen, so film every change of a movement. Pictures: `renders/haddad/turn_on_the_spot.jpg`, `turn_on_the_platform.jpg`.
+
+The camera (`cameraRoom()` in `game/main.js`) also looks to both sides, so it glides closer before a corner is in the way, and it stays over the floor. `cameraRides(FORM, SECONDS, SEED)` measures jumps. Measured 2026-12-24: at most 17 m/s during a change (64 before).
+
+Sounds (`game/sound.js`): made in the browser, no files. `press`, `charge`, `flash` are called by `game/change.js`; M or the button turns the sound off. `await sounds()` in `game/test_room.js` measures loudness (peak has to stay under 1). The change and the puzzle (`SCENE`) have sound so far, steps and blows do not.
+
+On a phone: `node viewer/serve.mjs wifi` gives out only the files of the game, on port 8124, to devices of the home network, and prints the address. Windows blocks it until Osama himself adds a firewall rule for that port. Tried at phone size in the browser only, not on a real phone.
+
+Feet in the game (`game/feet.js`, `game/ground.js`): the clips walk on a flat floor. Near the platform, a wall or a chain, `feet.js` takes over the legs: a planted foot stays where it is, a foot in the air is led to a place where the whole shoe fits (on the step or in front of it) and lifted over the edge, and the hips follow as far as the legs reach. `mindTheStep()` in `game/main.js` slows him down at the edge (`climb`, `edge`, `brake` in `FORMS`), and `later()` tells a foot where the body will be when it lands. The hanging part of a chain stops bodies (`slim` in `FORMS`), the part that lies (`lies`, worked out for every picture) is stepped over, or stood on when a step would get too long. Steps and walls have the last word over a lying chain, or a foot ends up inside the platform. Where nothing is near, a foot takes the height the body stands on. Measured 2026-12-24 on the skin: legs go at most 1.3 cm (hero) and 2.3 cm (Haddad) into the platform (24 cm before), and hands or feet touch a chain by up to 6 cm in 1 to 4% of the pictures taken next to a chain. Run `stepsUp` with more than one seed: one seed missed a jump of 33 cm. Picture: `renders/chain_room/step_up.jpg`.
+
+The puzzle of the chain room (`game/captive.js`, built 2026-12-24 on Osama's yes to five steps): Haddad hangs in four chains and throws himself against them; the key is in a random crate behind him, never the first one that breaks; three locks open with Use, the rusty one (front left) only after the others: there the key breaks and he tears the chain himself; then he comes, and Use takes him into the watch. Too close while fewer than two locks are open = he knocks the hero back, nobody dies. Before that `player.met` is false and Change says "Your watch is empty." The numbers are at the top of the file.
+
+Chains (`game/chains.js`): every link is a point that swings (120 times a second, asleep when calm), drawn in one go. Their places come from `parts/chain_room.parts.json` (`ring`, `lock`, `holds`, `rusted`) through script 20. Links, cuffs, locks and key: `parts/chain_props.parts.json` and `55_build_chain_props.py`, which writes `models/chain_room_look/props.glb` (75 KB). The chains are no longer part of `room.glb`: after a change of a ring or lock plate run 20, 21, 22 full, 23 light, 24. The arms of a body can be led to a place with `grab()` in `creature.js` (chains, locks). The hero bends down under a chain (`ducks` in `FORMS`).
+
+Measured 2026-12-24: the puzzle takes the test player 42 to 61 s, four orders of the locks without a fault, one of them at 20 pictures a second; 54 of 54 knocks land him on his feet; a chain swings through him by up to 21 cm for single pictures; legs go at most 2.3 cm into the platform with loose chains on it. 89,709 triangles and 34 draws at the start of the room, 8.7 MB, less than 1 ms more a picture than before, and 1 to 3 ms for the moving instead of 0.4. This graphics card changes its speed every few seconds (the same picture takes 17 or 25 ms): compare two versions only by taking turns. Pictures: `renders/chain_room/freeing.jpg`. Not tried on a real phone, and nobody has listened to the new sounds yet.
+
+Bones: `scripts/rig_tools.py`. Every bone bends around its own X (plus = the natural way), Y runs along the bone. In the poses file `Both` is written for the left and mirrored to the right. Clips start from the pose `stand` (arms level), not from the building pose.
+
+Clips: `scripts/motion_tools.py` turns "where hips, feet and arms go" into bone turns. Clips stay on the spot and the game moves the creature: at `walk_speed` (1.45 m/s for Haddad) the feet do not slide, so when the game moves it faster, play the walk faster by the same share. `hit` starts and ends exactly where `idle` starts, and lands at `hit_time`. Limits used: sole slides under 15 mm, seam 0 mm, hands never through the body.
+
+## Safety
+
+- Before a big change, back up the files it touches.
+- Budget is $0. Ask before using any paid tool or generator.
+- Never put API keys or passwords in chat or in project files.
+- If an import looks stuck, check the scene before retrying, so nothing is imported twice.
+
+## Corrections
+
+When Osama corrects something, add the correction here as a rule.
+
+- Everything the player reads in the game is in English: buttons, messages, names, page title (Osama, 2026-12-24). Chat with Osama stays in Egyptian Arabic.

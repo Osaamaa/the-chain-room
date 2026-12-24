@@ -1,0 +1,9 @@
+{
+  "note": "Settings of 41_free_fingers.py and 42_add_bones.py for the hero, in the 3.3 m size. Haddad has no such file.",
+  "mirror_hand": {"from": "Right", "to": "Left", "above_wrist": 0.05, "gap": 0.012, "why": "the ring finger of the generated left hand fell apart when the fingers were cut; the watch covers the join"},
+  "repaint_hidden": false,
+  "generated": null,
+  "finger_radius": 0.018,
+  "thumb_radius": 0.024,
+  "neck": {"head_material": "hero_head", "within": 0.24, "soft": 0.08, "neck_from": 2.62, "neck_full": 2.82, "slope": 0.35, "head_from": 2.80, "head_full": 2.92}
+}

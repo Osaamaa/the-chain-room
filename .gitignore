@@ -1,0 +1,23 @@
+# Copies kept before big changes, only on the PC where the work is done
+backups/
+
+# Made by a script: node scripts/60_make_link_version.mjs
+link/
+
+# State of a running build, caches, automatic Blender copies
+viewer/live/
+__pycache__/
+*.blend1
+
+# Big in-between files. Scripts 32 to 36 and 46 to 49 make them again from downloads/ and references/
+models/work/*/place.npy
+models/work/*/facing.npy
+models/work/*/wrinkles.npy
+models/work/*/shift_*.npy
+models/work/h*/*.png
+models/work/*/big.glb
+models/work/chain_room/light_raw_draft.npz
+
+# Personal settings and anything secret
+.claude/settings.local.json
+.env*

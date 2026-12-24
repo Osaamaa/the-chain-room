@@ -1,0 +1,16 @@
+{
+ "about": "How scripts/34 cleans the hero's head. Units: the head stands 2.4 m tall while it is cleaned and painted (scripts/47 brings it to real size).",
+ "fill": 3,
+ "close_gaps": 4,
+ "keep_open": [[[-0.58, -2.0, 0.30], [0.58, -0.10, 1.70]], [[-0.85, -0.35, 0.80], [0.85, 0.35, 1.45]]],
+ "margin_method": "ADD",
+ "margin": 0.0015,
+ "title": "Hero: cleaning the head",
+ "detail": [
+  {"box": [[-0.58, -2.0, 0.40], [0.58, -0.10, 1.70]], "weight": 0.12},
+  {"box": [[-0.72, -0.35, 0.80], [0.72, 0.45, 1.45]], "weight": 0.45}
+ ],
+ "bigger": [[-0.58, -2.0, 0.40], [0.58, -0.10, 1.70]],
+ "bigger_by": 1.7,
+ "neck_cut": {"point": [0, -0.28, 0.40], "slope": 0.274, "down": [0, 0.33, -0.94], "length": 0.45}
+}

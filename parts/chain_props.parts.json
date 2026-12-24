@@ -1,0 +1,17 @@
+{
+  "model": "chain_props",
+  "units": "cm",
+  "status": "Sizes chosen by Claude on 2026-12-24 for the puzzle that frees Haddad. Osama asked for the puzzle, he has not looked at these numbers.",
+  "why": {
+    "cuff": "Measured on the skin of Haddad: wrists 23 x 28 cm, ankles 23 x 28 cm. The cuff leaves 1 cm of air.",
+    "link": "The size the chains of the room always had (scripts/21_dress_chain_room.py)."
+  },
+  "parts": [
+    {"name": "link", "label": "حلقة سلسلة", "long": 27, "wide": 16.5, "bar_radius": 2.6, "pitch": 16.8, "material": "rust"},
+    {"name": "cuff", "label": "كلبش", "inside": [25.2, 30.8], "thick": 2.2, "high": 11, "rim_radius": 1.5, "material": "iron"},
+    {"name": "eye", "label": "حلقة الكلبش", "reach": 7, "wide": 8, "bar_radius": 1.5, "material": "iron"},
+    {"name": "lock_body", "label": "قفل", "size": [13, 5.5, 15], "bevel": 1, "keyhole": [2.4, 6], "material": "iron"},
+    {"name": "lock_bow", "label": "دراع القفل", "wide": 8, "high": 8, "bar_radius": 1.1, "material": "iron"},
+    {"name": "key", "label": "مفتاح", "long": 18, "head": 3.4, "bar_radius": 0.85, "bit": [3.6, 3.4, 0.9], "material": "brass"}
+  ]
+}

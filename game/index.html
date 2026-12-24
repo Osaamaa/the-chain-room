@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>The Chain Room</title>
+<style>
+  :root { --edge-x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --edge-y: max(14px, env(safe-area-inset-bottom)); --edge-top: max(10px, env(safe-area-inset-top)); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #15171a; color: #f2efe9; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  body { user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  .note { position: fixed; background: rgb(18 20 23 / .74); border-radius: 8px; padding: 6px 12px; pointer-events: none; }
+  #stats { top: var(--edge-top); left: var(--edge-x); font-size: 12px; font-variant-numeric: tabular-nums; direction: ltr; }
+  #form { top: var(--edge-top); right: var(--edge-x); font-weight: 600; }
+  #sound { top: calc(var(--edge-top) + 42px); right: var(--edge-x); min-height: 40px; pointer-events: auto; border: 0; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  #say { top: 22%; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 460px); text-align: center; font-size: 17px; transition: opacity .25s; }
+  #say:empty, #say[data-hidden="true"] { opacity: 0; }
+  #task { top: calc(var(--edge-top) + 34px); left: var(--edge-x); font-size: 13px; }
+  #task:empty { display: none; }
+  body.shared #stats { display: none; } /* the version behind the link: no numbers for testing */
+  body.shared #task { top: var(--edge-top); }
+  #hint { bottom: calc(var(--edge-y) + 52px); left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 600; white-space: nowrap; transition: opacity .15s; }
+  #hint[data-hidden="true"] { opacity: 0; }
+  body.touch #hint { bottom: auto; top: calc(22% + 82px); }
+  @media (orientation: landscape) { /* a phone on its side is low: nothing in front of the monster */
+    body.touch #say { top: var(--edge-top); max-width: calc(100vw - 400px); font-size: 14px; }
+    body.touch #hint { top: auto; bottom: var(--edge-y); font-size: 14px; }
+  }
+  body.touch #hint kbd { background: #b9652e; color: #f2efe9; font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 12px; }
+  body:not(.touch) #hint .tap, body.touch #hint .key { display: none; }
+  #keys { bottom: var(--edge-y); left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; }
+  kbd { font: 600 12px/1 Consolas, monospace; background: #f2efe9; color: #15171a; border-radius: 4px; padding: 2px 6px; }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  body.touch #keys { display: none; }
+  #stick { position: fixed; width: 116px; height: 116px; margin: -58px; border-radius: 50%; border: 2px solid rgb(242 239 233 / .4); background: rgb(18 20 23 / .3); pointer-events: none; left: calc(var(--edge-x) + 66px); top: calc(100% - var(--edge-y) - 62px); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgb(242 239 233 / .7); }
+  #actions button { position: fixed; border: 2px solid rgb(242 239 233 / .55); border-radius: 50%; background: rgb(18 20 23 / .6); color: #f2efe9; font: 600 15px "Segoe UI", system-ui, sans-serif; touch-action: none; padding: 0; }
+  #actions button.ready { background: #b9652e; border-color: #f2efe9; }
+  #actions button:active, #actions button.down { background: #b9652e; }
+  #hit { width: 86px; height: 86px; right: var(--edge-x); bottom: var(--edge-y); }
+  #change { width: 66px; height: 66px; right: calc(var(--edge-x) + 98px); bottom: var(--edge-y); }
+  #use { width: 66px; height: 66px; right: calc(var(--edge-x) + 10px); bottom: calc(var(--edge-y) + 98px); }
+</style>
+<script type="importmap">{ "imports": { "three": "../viewer/vendor/three/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The Chain Room"></canvas>
+<div id="stats" class="note">–</div>
+<div id="form" class="note">Hero</div>
+<button id="sound" class="note" type="button">Sound on</button>
+<div id="task" class="note" role="status"></div>
+<div id="hint" class="note" data-hidden="true"><kbd class="key">E</kbd><kbd class="tap">Use</kbd> <span id="hintText"></span></div>
+<div id="say" class="note" role="status"></div>
+<div id="keys" class="note"><kbd>WASD</kbd> Move · <kbd>Shift</kbd> Walk · Mouse to look · Left click to hit · <kbd>Q</kbd> Transform · <kbd>E</kbd> Use · <kbd>M</kbd> Sound</div>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="actions">
+    <button id="hit" type="button">Hit</button>
+    <button id="change" type="button">Change</button>
+    <button id="use" type="button">Use</button>
+  </div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

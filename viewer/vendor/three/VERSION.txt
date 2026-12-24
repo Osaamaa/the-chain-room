@@ -1,0 +1,1 @@
+three.js 0.188.0, copied from the npm package 'three' on 2026-12-24

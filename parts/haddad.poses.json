@@ -1,0 +1,23 @@
+{
+  "building": { "bones": {} },
+  "stand": { "bones": {
+    "LeftArm": [["z", 25], ["y", 14]], "RightArm": [["z", 32], ["y", -14]],
+    "BothForeArm": [["bend", 12]],
+    "BothHandIndex1": [["bend", 12]], "BothHandMiddle1": [["bend", 15]], "BothHandRing1": [["bend", 18]], "BothHandPinky1": [["bend", 20]],
+    "BothHandIndex2": [["bend", 22]], "BothHandMiddle2": [["bend", 24]], "BothHandRing2": [["bend", 26]], "BothHandPinky2": [["bend", 26]],
+    "BothHandIndex3": [["bend", 12]], "BothHandMiddle3": [["bend", 12]], "BothHandRing3": [["bend", 12]], "BothHandPinky3": [["bend", 12]]
+  } },
+  "arm_up": { "like": "stand", "bones": {
+    "RightShoulder": [["y", 14]], "RightArm": [["aim", -0.62, -0.42, 0.66]], "RightForeArm": [["bend", 35]]
+  } },
+  "fist": { "like": "stand", "bones": {
+    "BothForeArm": [["bend", 85]],
+    "BothHandIndex1": [["bend", 72]], "BothHandMiddle1": [["bend", 76]], "BothHandRing1": [["bend", 78]], "BothHandPinky1": [["bend", 78]],
+    "BothHandIndex2": [["bend", 98]], "BothHandMiddle2": [["bend", 100]], "BothHandRing2": [["bend", 100]], "BothHandPinky2": [["bend", 96]],
+    "BothHandIndex3": [["bend", 55]], "BothHandMiddle3": [["bend", 55]], "BothHandRing3": [["bend", 55]], "BothHandPinky3": [["bend", 55]],
+    "BothHandThumb1": [["bend", 47.0], ["side", 6.0], ["twist", 23.0]], "BothHandThumb2": [["bend", 5.0], ["side", -15.0]], "BothHandThumb3": [["bend", 70.0]]
+  } },
+  "knee": { "like": "stand", "bones": { "LeftUpLeg": [["bend", 60]], "LeftLeg": [["bend", 80]], "LeftFoot": [["bend", -12]] } },
+  "crouch": { "like": "stand", "bones": { "BothUpLeg": [["bend", 55]], "BothLeg": [["bend", 85]], "BothFoot": [["bend", 30]] } },
+  "look": { "like": "stand", "bones": { "Spine": [["z", 12]], "Spine1": [["z", 12]], "Spine2": [["z", 8]], "Neck": [["z", 18]], "Head": [["z", 18]] } }
+}

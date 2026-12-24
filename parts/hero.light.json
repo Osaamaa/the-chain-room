@@ -1,0 +1,21 @@
+{
+ "about": "How scripts/50 makes the light copy for the game. Metres in the 3.3 m working size.",
+ "head_material": "hero_head",
+ "triangles": {"head": 6300, "body": 11200},
+ "hidden_neck": {"above": 2.55, "within": 0.25},
+ "keep_face": {"box": [[-0.13, -0.30, 2.80], [0.13, -0.10, 3.08]], "share": 0.9},
+ "keep_strength": 0.0003,
+ "keep_hands": 0.5,
+ "keep_joints": 0.5,
+ "picture": 2048,
+ "head_bigger": 1.1,
+ "face_bigger": 2.2,
+ "shoes": {
+  "about": "The generated white curve looked like the logo of a real brand. Everything bright above the sole turns black, and a thin orange line goes along the sole. sole = [share of the length from heel to toe, height of the white sole].",
+  "below": 0.27,
+  "sole": [[0, 0.150], [0.06, 0.137], [0.15, 0.112], [0.3, 0.097], [0.45, 0.087], [0.6, 0.077], [0.72, 0.070], [0.85, 0.075], [0.93, 0.088], [1, 0.112]],
+  "bright": 0.42,
+  "line": [0.004, 0.015],
+  "line_colour": [0.90, 0.42, 0.10]
+ }
+}

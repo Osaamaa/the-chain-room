@@ -1,0 +1,11 @@
+{
+ "about": "How scripts/49 paints the hero's body. Units: the body stands 3.3 m tall while it is painted.",
+ "slope": [0.28, 0.60],
+ "arms_from": 0.50,
+ "belt": 1.80,
+ "shoes_below": 0.26,
+ "collar": {"middle": [0, 0.062], "radius": 0.13, "above": 2.60},
+ "not_from_picture": {"about": "the old watch in the picture", "point": [0.794, -0.50, 1.95], "pixels": [44, 54]},
+ "plain_skin": {"about": "the new wrist: two points in the middle of the arm, and how far around", "from": [0.655, -0.29, 2.09], "to": [0.845, -0.44, 1.79], "around": 0.12},
+ "skin_like": [0.81, 0.56, 0.43]
+}

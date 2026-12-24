@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صندوق الخشب</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #2b1a10; --muted: #6b5344; --panel: #fbf7f1; --line: #dccdbb; --wood: #62391e; --sky: #d5dbe2; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--sky); color: var(--ink); font: 15px/1.5 "Segoe UI", Tahoma, sans-serif; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  #message { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font-size: 17px; pointer-events: none; }
+  #message[hidden] { display: none; }
+  #live { position: absolute; inset-block-start: 16px; inset-inline: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #live[hidden] { display: none; }
+  #live p { margin: 0; padding: 8px 14px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #live[data-state="failed"] p { background: #8f1d1d; border-color: #8f1d1d; color: #fff; }
+  #live progress { width: min(280px, 70%); height: 8px; accent-color: var(--wood); }
+  #live progress[hidden] { display: none; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding: 14px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 18px; line-height: 1.3; }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  dl { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  dd bdi { display: inline-block; }
+  #fps { min-width: 3ch; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .controls[hidden] { display: none; }
+  .controls span { color: var(--muted); font-size: 13px; }
+  button { min-width: 44px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--wood); }
+  button[aria-pressed="true"] { background: var(--wood); border-color: var(--wood); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; border-color: var(--line); }
+  button:focus-visible { outline: 3px solid #2f6fb3; outline-offset: 2px; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="مجسم صندوق خشب، اسحب بالماوس عشان تلفّه"></canvas>
+  <p id="message" role="status">بيحمّل الصندوق…</p>
+  <div id="live" hidden>
+    <p id="live-text" role="status"></p>
+    <progress id="live-progress" value="0" max="1" aria-label="القطع اللي اتركّبت"></progress>
+  </div>
+</main>
+<footer>
+  <div>
+    <h1 id="title">صندوق الخشب</h1>
+    <p class="hint">اسحب عشان تلفّه، ولفّ بكرة الماوس عشان تقرّب.</p>
+  </div>
+  <dl>
+    <div><dt>السرعة (صورة في الثانية)</dt><dd><bdi id="fps">–</bdi></dd></div>
+    <div><dt>المقاس (سم)</dt><dd><bdi id="size" dir="ltr">–</bdi></dd></div>
+    <div><dt>المثلثات على الشاشة</dt><dd><bdi id="triangles">–</bdi></dd></div>
+    <div><dt>كارت الشاشة</dt><dd><bdi id="gpu" dir="ltr">–</bdi></dd></div>
+  </dl>
+  <div class="controls" id="poses" role="group" aria-label="وقفات التجربة" hidden></div>
+  <div class="controls" id="crowd" role="group" aria-label="عدد الصناديق">
+    <span>عدد الصناديق</span>
+    <button type="button" data-count="1" aria-pressed="true">1</button>
+    <button type="button" data-count="25" aria-pressed="false">25</button>
+    <button type="button" data-count="100" aria-pressed="false">100</button>
+    <button type="button" data-count="400" aria-pressed="false">400</button>
+    <button type="button" id="reset">رجّع الكاميرا</button>
+    <button type="button" id="replay" disabled>عيد عرض البناء</button>
+  </div>
+</footer>
+<script>
+  if (location.protocol === "file:") {
+    document.getElementById("message").textContent = "الصفحة محتاجة السيرفر الصغير. شغّل node viewer/serve.mjs وافتح http://localhost:8123/viewer/";
+  }
+</script>
+<script type="module">
+  import * as THREE from "three";
+  import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+  const $ = (id) => document.getElementById(id);
+  const MOST = 400;
+  const SPACING = { x: 1.9, z: 1.5 };
+
+  function fail(text) {
+    $("message").hidden = false;
+    $("message").textContent = text;
+  }
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: !new URLSearchParams(location.search).has("no-aa"), powerPreference: "high-performance" });
+  } catch (error) {
+    fail("المتصفح مش قادر يشغّل 3D على الجهاز ده. جرّب تفتح الصفحة في Chrome أو Edge.");
+    throw error;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // nothing moves, so the shadow is drawn only when the crates change
+
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  $("gpu").textContent = gpu.match(/(Intel|NVIDIA|AMD|Microsoft|Google)[^,]*, ([^(,]*(?:\([^)]*\)[^(,]*)*)/)?.[2].replace(/ Direct3D.*/, "").replace(/ \(0x[^)]*\)/, "").trim() || gpu;
+  $("gpu").title = gpu;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#d5dbe2");
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: "#c3c9d0" }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  scene.add(new THREE.HemisphereLight("#ffffff", "#b9a994", 1.9));
+  const sun = new THREE.DirectionalLight("#fff4e2", 2.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target);
+
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = 1.2;
+  controls.maxDistance = 90;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02; // stay above the floor
+
+  const STEP_MS = 350; // the script builds a part in milliseconds, so the page shows them at a pace you can follow
+  const DROP_MS = 260;
+  const QUIET_MS = 120000; // no news for this long means the build has stopped
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  let layers = []; // the finished model, from its GLB file
+  let trianglesEach = 0;
+  let count = 1;
+  let scale = 1; // how much bigger the model is than the 1.2 m crate this page started with
+  const pieces = new THREE.Group(); // the parts of a build that is still running
+  scene.add(pieces);
+
+  function resetCamera() {
+    const side = Math.ceil(Math.sqrt(count));
+    const reach = side === 1 ? 1 : 0.6 + side * 0.62;
+    const small = scale < 0.4; // something you hold in your hand, such as the watch
+    controls.minDistance = small ? scale : 1.2;
+    camera.near = small ? 0.005 : 0.1;
+    camera.updateProjectionMatrix();
+    controls.target.set(0, small ? 0 : 0.4 * Math.sqrt(scale), 0);
+    camera.position.set(1.75 * reach * scale, (small ? 0 : 0.4) + (small ? 2.2 : 1.35) * reach * scale, 2.6 * reach * scale);
+    controls.update();
+  }
+
+  function setScale(size) {
+    if (size / 1.2 === scale) return;
+    scale = size / 1.2;
+    floor.position.y = scale > 2 ? -0.21 : 0; // a room brings its own floor
+    resetCamera();
+  }
+
+  function aimSun(side) {
+    const half = Math.max(1.6, side * 1.4) * scale;
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: half * 6 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.position.set(-half * 0.9, half * 2, half * 1.2);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function showFacts(object) {
+    const size = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3()).multiplyScalar(100);
+    $("size").textContent = [size.x, size.z, size.y].map((cm) => Math.round(cm * 10) / 10).join(" × ");
+    $("triangles").textContent = (trianglesEach * count).toLocaleString("en-US");
+  }
+
+  function showCrates(wanted) {
+    count = wanted;
+    const side = Math.ceil(Math.sqrt(count));
+    const place = new THREE.Matrix4();
+    for (const { mesh, base } of layers) {
+      for (let i = 0; i < count; i++) {
+        place.makeTranslation(((i % side) - (side - 1) / 2) * SPACING.x, 0, (Math.floor(i / side) - (side - 1) / 2) * SPACING.z);
+        mesh.setMatrixAt(i, place.multiply(base));
+      }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+    aimSun(side);
+    $("triangles").textContent = (trianglesEach * count).toLocaleString("en-US");
+    for (const button of document.querySelectorAll("[data-count]")) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.count) === count));
+    }
+    restartTimer();
+  }
+
+  function clearStage() {
+    for (const { mesh } of layers) {
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.map?.dispose();
+      mesh.material.normalMap?.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+    for (const piece of pieces.children) {
+      piece.geometry.dispose();
+      piece.material.dispose();
+    }
+    pieces.clear();
+    layers = [];
+    trianglesEach = 0;
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  let request = 0; // a newer build or model cancels a file that is still loading
+  async function showModel(name) {
+    const mine = ++request;
+    try {
+      const { scene: model, animations } = await new GLTFLoader().loadAsync(`../models/${encodeURIComponent(name)}.glb`);
+      if (mine !== request) return;
+      clearStage();
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      setScale(Math.max(...box.getSize(new THREE.Vector3())));
+      if (scale < 0.4) floor.position.y = Math.min(0, box.min.y); // the middle of a watch is not its lowest point
+      let bones = false;
+      model.traverse((part) => (bones ||= part.isSkinnedMesh));
+      if (bones) return showRigged(model, animations);
+      model.traverse((part) => {
+        if (!part.isMesh) return;
+        trianglesEach += (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3;
+        // Flat matt colours look the same with the light material, and old graphics cards draw it much faster
+        const material = new THREE.MeshLambertMaterial({ name: part.material.name, color: part.material.color, map: part.material.map, normalMap: part.material.normalMap, normalScale: part.material.normalScale, vertexColors: part.material.vertexColors, transparent: part.material.transparent, opacity: part.material.opacity, depthWrite: !part.material.transparent });
+        const mesh = new THREE.InstancedMesh(part.geometry, material, MOST);
+        mesh.castShadow = mesh.receiveShadow = true;
+        layers.push({ mesh, base: part.matrixWorld.clone() });
+        scene.add(mesh);
+      });
+      count = 1;
+      showFacts(model);
+      showCrates(1);
+      setCountButtons(true);
+      $("message").hidden = true;
+    } catch (error) {
+      if (mine !== request) return;
+      fail(`ملف المجسم مش راضي يفتح. اتأكد إن models/${name}.glb موجود وإن السيرفر شغال، وبعدها حدّث الصفحة.`);
+      console.error(error);
+    }
+  }
+
+  // A model with bones: one button per pose, and a look at the bones inside
+  const POSE_NAMES = { building: "وضعية البناء", stand: "واقف", arm_up: "رافع دراعه", fist: "قافل إيديه", knee: "رافع ركبته", crouch: "موطّي", look: "بيبص جنبه" };
+  const CLIP_NAMES = { idle: "واقف بيتنفس", walk: "ماشي", run: "بيجري", hit: "يضرب" }; // these move, the poses above stand still
+  let movePose = null; // moves the running change of pose on, by the seconds since the last frame
+  let playClips = null; // moves the clips on, and the floor under a walking creature
+  function showRigged(model, clips) {
+    model.traverse((part) => {
+      if (!part.isMesh) return;
+      trianglesEach += (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3;
+      const { map, normalMap, normalScale, color, vertexColors, name } = part.material;
+      part.material = name === "watch_glow" ? new THREE.MeshBasicMaterial({ vertexColors }) : new THREE.MeshLambertMaterial({ map, normalMap, normalScale, color, vertexColors });
+      part.castShadow = part.receiveShadow = true;
+      part.frustumCulled = false; // a pose can reach outside the box of the building pose
+    });
+    scene.add(model);
+    const inside = new THREE.SkeletonHelper(model);
+    inside.material.linewidth = 2;
+    inside.visible = false;
+    scene.add(inside);
+    showFacts(model);
+    aimSun(1);
+    const mixer = new THREE.AnimationMixer(model);
+    const actions = Object.fromEntries(clips.map((clip) => [clip.name, mixer.clipAction(clip).setEffectiveWeight(0).play()]));
+    const NAMES = { ...CLIP_NAMES, ...POSE_NAMES };
+    let current = null;
+    let pace = 1;
+    if (actions.idle) {
+      const lines = new THREE.GridHelper(40, 40, "#8f979f", "#9ea6ae"); // squares of 1 m, to see whether a foot slides
+      lines.position.y = 0.004;
+      scene.add(lines);
+      const speeds = { walk: 0, run: 0 };
+      model.traverse((part) => ["walk", "run"].forEach((way) => (speeds[way] ||= part.userData[way + "_speed"] ?? 0)));
+      playClips = (step) => {
+        mixer.update(step * pace);
+        for (const way in speeds) lines.position.z = (lines.position.z - speeds[way] * step * pace * (actions[way]?.getEffectiveWeight() ?? 0)) % 1; // it looks towards +z
+        renderer.shadowMap.needsUpdate = true;
+      };
+    }
+    if (actions.hit) {
+      Object.assign(actions.hit.setLoop(THREE.LoopOnce), { clampWhenFinished: true, paused: true });
+      mixer.addEventListener("finished", ({ action }) => action === actions.hit && current === "hit" && pose("idle"));
+    }
+    const bar = $("poses");
+    function pose(name) {
+      if (name === "hit") actions.hit.reset().setEffectiveWeight(current === "hit" ? 1 : 0); // each press starts a new blow
+      if (current === name) return;
+      const from = Object.values(actions).map((action) => action.getEffectiveWeight());
+      const seconds = current && !still.matches ? (name === "hit" ? 0.1 : name in CLIP_NAMES ? 0.35 : 0.6) : 0;
+      let gone = 0;
+      current = name;
+      movePose = (step) => { // counts drawn time, so a slow screen still ends in the whole pose
+        gone += step;
+        const t = seconds ? Math.min(1, gone / seconds) : 1;
+        const share = t * t * (3 - 2 * t);
+        Object.values(actions).forEach((action, i) => action.setEffectiveWeight(from[i] * (1 - share) + (action === actions[name] ? share : 0)));
+        mixer.update(0);
+        renderer.shadowMap.needsUpdate = true;
+        if (t === 1) movePose = null;
+      };
+      for (const button of bar.querySelectorAll("[data-pose]")) button.setAttribute("aria-pressed", String(button.dataset.pose === name));
+      restartTimer();
+    }
+    bar.replaceChildren();
+    const button = (text, click) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: text });
+      b.addEventListener("click", () => click(b));
+      bar.append(b);
+      return b;
+    };
+    for (const name of Object.keys(NAMES).filter((name) => actions[name])) button(NAMES[name], () => pose(name)).dataset.pose = name;
+    if (playClips) button("بالبطيء", (b) => {
+      pace = pace === 1 ? 0.25 : 1;
+      b.setAttribute("aria-pressed", String(pace !== 1));
+    }).setAttribute("aria-pressed", "false");
+    button("ورّيني العضم", (b) => {
+      inside.visible = !inside.visible;
+      b.setAttribute("aria-pressed", String(inside.visible));
+      drawUntil = performance.now() + 200;
+    }).setAttribute("aria-pressed", "false");
+    button("رجّع الكاميرا", resetCamera);
+    bar.hidden = false;
+    $("crowd").hidden = true;
+    if (actions.idle ?? actions.stand) pose(actions.idle ? "idle" : "stand");
+    $("message").hidden = true;
+    window.viewer.rigged = { model, mixer, pose, actions };
+  }
+
+  function setCountButtons(on) {
+    for (const button of document.querySelectorAll("[data-count]")) button.disabled = !on;
+  }
+
+  // ------------------------------------------------------------ live build
+  let opened = false; // the first answer decides between the finished model and a running build
+  let run = null; // which build the page is following
+  let events = []; // everything that build has sent
+  let queue = []; // what is not on screen yet
+  let total = 0;
+  let landing = null; // the part that is moving into place
+  let nextAt = 0;
+  let before = null; // what the banner said before the server went away
+
+  function say(text, state = "building") {
+    $("live").hidden = false;
+    $("live").dataset.state = state;
+    if ($("live-text").textContent !== text) $("live-text").textContent = text;
+    $("live-progress").hidden = state !== "building";
+  }
+
+  function addPiece({ name, colour, points }) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    geometry.computeVertexNormals();
+    const piece = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: colour }));
+    piece.name = name;
+    piece.castShadow = piece.receiveShadow = true;
+    pieces.add(piece);
+    trianglesEach += points.length / 9;
+    return piece;
+  }
+
+  function settle() {
+    landing?.piece.position.setY(0);
+    landing = null;
+    showFacts(pieces);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function begin({ title, parts, size_m = 1.2 }) {
+    request++;
+    landing = null;
+    clearStage();
+    if (count > 1) {
+      count = 1;
+      resetCamera(); // it was far away to fit the whole crowd
+    }
+    setScale(size_m);
+    total = parts;
+    $("title").textContent = title;
+    $("message").hidden = true;
+    $("replay").disabled = true;
+    $("size").textContent = "–";
+    setCountButtons(false);
+    showCrates(1);
+    $("live-progress").max = parts;
+    $("live-progress").value = 0;
+    say("البناء بدأ");
+  }
+
+  function end({ failures, exported }) {
+    $("replay").disabled = false;
+    if (failures.length) return say(`البناء خلص، بس ${failures.length} من الفحوصات فشلت: ${failures.join("، ")}`, "failed");
+    say(exported ? "خلص: كل الفحوصات نجحت، وده الملف النهائي" : "خلصت المرحلة دي، وكل فحوصاتها نجحت", "done");
+    if (exported) showModel(events[0].model);
+  }
+
+  function playNext(now) {
+    if (landing) {
+      const progress = Math.min(1, (now - landing.from) / DROP_MS);
+      landing.piece.position.y = 0.22 * (1 - progress) ** 3;
+      if (progress === 1) settle();
+    }
+    if (landing || !queue.length || now < nextAt) return;
+    const event = queue.shift();
+    if (event.kind === "start") begin(event);
+    else if (event.kind === "note") say(event.text);
+    else if (event.kind === "end") end(event);
+    else if (event.kind === "part") {
+      const piece = addPiece(event);
+      $("live-progress").value = pieces.children.length;
+      say(`بيركّب ${event.label} (${pieces.children.length} من ${total})`);
+      landing = { piece, from: now };
+      if (still.matches) settle();
+      nextAt = now + STEP_MS;
+    }
+  }
+
+  function replay() {
+    queue = [...events];
+    nextAt = 0;
+  }
+
+  // ?model=NAME shows one file from models/ and leaves the builds alone
+  const chosen = new URLSearchParams(location.search).get("model");
+  async function follow() {
+    if (chosen) {
+      $("title").textContent = document.title = chosen.replaceAll("_", " ");
+      $("replay").disabled = true;
+      await showModel(chosen);
+      return setCountButtons(false);
+    }
+    let news;
+    try {
+      const response = await fetch(`/live?run=${run ?? ""}&after=${events.length}`);
+      if (!response.ok) throw new Error(`live view: ${response.status}`);
+      news = await response.json();
+    } catch {
+      if (!layers.length && !pieces.children.length) showModel("wooden_crate");
+      else {
+        before ??= { hidden: $("live").hidden, text: $("live-text").textContent, state: $("live").dataset.state };
+        say("السيرفر واقف. شغّله تاني والصفحة هترجع لوحدها.", "failed");
+      }
+      return setTimeout(follow, 3000);
+    }
+    if (before) {
+      say(before.text, before.state);
+      $("live").hidden = before.hidden;
+      before = null;
+    }
+    const first = !opened;
+    opened = true;
+    if (news.run !== run) {
+      run = news.run;
+      events = [];
+      queue = [];
+    }
+    events.push(...news.events);
+    const ended = events.at(-1)?.kind === "end";
+    if (first && (!run || ended || news.quiet_ms > QUIET_MS)) {
+      // Nothing is running now: open the finished model, and keep the last build ready to be shown again
+      $("replay").disabled = !ended;
+      if (events.length) $("title").textContent = events[0].title;
+      if (ended && !events.at(-1).exported && !events.at(-1).failures.length) {
+        // A stage without a final file: show its parts where they ended up
+        begin(events[0]);
+        for (const event of events) if (event.kind === "part") addPiece(event);
+        settle();
+        end(events.at(-1));
+      } else await showModel(events[0]?.model ?? "wooden_crate");
+    } else {
+      queue.push(...news.events);
+      if (run && !ended && !queue.length && news.quiet_ms > QUIET_MS && pieces.children.length) say("مفيش أخبار من البناء من دقيقتين، غالبًا وقف.", "failed");
+    }
+    setTimeout(follow, 600);
+  }
+
+  // The page draws only while something changes, so it leaves the processor to Blender the rest of the time
+  let drawUntil = 0;
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = $("stage");
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.fov = camera.aspect < 1 ? 58 : 38; // keep the whole crate in view on a tall screen
+    camera.updateProjectionMatrix();
+    drawUntil = Math.max(drawUntil, performance.now() + 100);
+  }
+  new ResizeObserver(resize).observe($("stage"));
+  resize();
+
+  let frames = 0;
+  let since = 0;
+  function restartTimer() {
+    frames = 0;
+    since = 0;
+    $("fps").textContent = "–";
+    drawUntil = performance.now() + 1500; // long enough to measure the speed
+  }
+  document.addEventListener("visibilitychange", restartTimer);
+
+  for (const button of document.querySelectorAll("[data-count]")) {
+    button.addEventListener("click", () => {
+      showCrates(Number(button.dataset.count));
+      resetCamera();
+    });
+  }
+  $("reset").addEventListener("click", resetCamera);
+  $("replay").addEventListener("click", replay);
+  resetCamera();
+  aimSun(1);
+  window.viewer = { renderer, scene, camera, sun, pieces, showCrates }; // for speed tests from the console
+
+  let last = 0;
+  renderer.setAnimationLoop((now) => {
+    playNext(now);
+    const passed = Math.min(0.25, (now - last) / 1000);
+    movePose?.(passed);
+    playClips?.(passed);
+    last = now;
+    const moved = controls.update();
+    if (!moved && !landing && !renderer.shadowMap.needsUpdate && now > drawUntil) {
+      since = frames = 0;
+      return;
+    }
+    renderer.render(scene, camera);
+    if (!since) since = now;
+    else if (++frames && now - since >= 1000) {
+      $("fps").textContent = Math.round((frames * 1000) / (now - since));
+      frames = 0;
+      since = now;
+    }
+  });
+  follow();
+</script>
+</body>
+</html>

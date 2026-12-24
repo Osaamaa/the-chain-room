@@ -1,0 +1,10 @@
+{
+ "about": "How scripts/46 paints the hero's head. Units: the head stands 2.4 m tall while it is painted.",
+ "skin_redness": [0.13, 0.18],
+ "slope": [0.35, 0.65],
+ "middle_x": 0.029,
+ "mirror_from": [0.28, 0.42],
+ "neck_from": 0.52,
+ "neck_slope": 0.274,
+ "nape": [0.28, 0.38]
+}

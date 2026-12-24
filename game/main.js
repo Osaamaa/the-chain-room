@@ -1,0 +1,818 @@
+// The chain room: walk, look, hit, transform, on a keyboard and mouse or by touch.
+// What bodies bump into comes from models/chain_room.glb (scripts/20_build_chain_room.py) and is never drawn.
+// What the eye sees is room_look.js (scripts/21 to 24). The hero and Haddad come from models/hero.glb and models/haddad.glb
+// (scripts/44_export_rigged.py), creature.js moves their limbs.
+import * as THREE from "three";
+import { GLTFLoader } from "../viewer/vendor/three/addons/loaders/GLTFLoader.js";
+import { Captive } from "./captive.js";
+import { Change } from "./change.js";
+import { Creature } from "./creature.js";
+import { makeGround } from "./ground.js";
+import { RADIUS } from "./chains.js";
+import { loadModel } from "./models.js";
+import { RoomLook } from "./room_look.js";
+import { Sound } from "./sound.js";
+
+const $ = (id) => document.getElementById(id);
+const sound = new Sound();
+// radius: how close the middle of the body comes to a wall. Haddad needs the room for his arms and head. slim: the same for a hanging chain. hand: how far its skin is from its bones.
+// ducks: he bends down and goes through under a chain that hangs at least this high.
+// quick: how fast he starts, stops and turns. hide: the camera is so close that his own back would fill the screen.
+// side: radians, how far to the right of where he looks his fist lands (less than 0: to the left). low: he bends down to things lower than his blow.
+// step: he takes the last bit towards a crate by himself, up to this far (metres) from it.
+// climb: metres a second over the edge of a step. edge: how far from the edge (metres, in front of it and past it) he goes that slowly.
+// brake: metres a second he can lose every second on the way there.
+// spin: radians a second he turns at most, pace: seconds for one step of the feet while he turns.
+const FORMS = {
+  hero: { label: "Hero", height: 1.65, ducks: 1.36, radius: 0.3, slim: 0.27, hand: 0.06, speed: 3.6, quick: 12, reach: 1.1, camera: 3, eye: 1.5, shoulder: 0.5, hide: 0.65, side: -0.11, low: true, step: 0.66, climb: 1.2, edge: [0.45, 0.45], brake: 9, spin: 8, pace: 0.15 },
+  haddad: { label: "Haddad", height: 2.4, radius: 1.25, slim: 1, hand: 0.13, speed: 1.8, quick: 7, reach: 1.9, camera: 4.4, eye: 2.2, shoulder: 0.85, hide: 0.9, side: 0.17, climb: 1.15, edge: [0.9, 0.8], brake: 4, spin: 3.2, pace: 0.27 },
+};
+const FIST_SIZE = 0.07;
+const STEP_UP = 0.4; // the platform (33 cm) can be walked onto, a crate (80 cm) can not
+const LOOK_SPEED = { mouse: 0.0024, touch: 0.0052 };
+
+// ---------------------------------------------------------------- picture
+const canvas = $("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+const SHARPEST = Math.min(devicePixelRatio, 1.5), BLURRIEST = 0.7; // phones have more pixels than they can fill quickly
+renderer.setPixelRatio(SHARPEST);
+const scene = new THREE.Scene();
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+scene.background = new THREE.Color("#020304");
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 60);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 74 : 60; // a phone held upright needs a wider view
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+// ---------------------------------------------------------------- room
+const solids = []; // { box, radius?, centre?, object, role }
+const grounds = []; // floors you can stand on
+const lines = []; // chains on the floor
+const ground = makeGround(solids, grounds, STEP_UP, lines); // what the feet can meet
+const bare = makeGround(solids, grounds, STEP_UP); // the same without chains: for the one who wears them
+const blockers = []; // boxes the camera must stay in front of
+const starts = {};
+const pieces = []; // bits flying off something that broke
+const shadows = {}; // under the crates
+let dress; // the finished room
+let change; // the light of a transformation, and its clock
+let captive; // the puzzle: Haddad in his chains, the key and the locks
+
+function addSolid(object, kind, role, box = new THREE.Box3().setFromObject(object)) {
+  const solid = { box, object, role, round: kind === "cylinder" };
+  if (solid.round) {
+    solid.centre = box.getCenter(new THREE.Vector3());
+    solid.radius = (box.max.x - box.min.x) / 2;
+  }
+  solids.push(solid);
+  return solid;
+}
+
+// The part of a chain that hangs is in the way of bodies, the part on the floor only of feet (captive.js, chains.js)
+const roomFor = (solid, form) => (solid.thin ? form.slim : form.radius);
+
+async function loadRoom() {
+  const loader = new GLTFLoader();
+  const [room, boy, monster, props, finished] = await Promise.all([...["chain_room", "hero", "haddad", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href)), RoomLook.load(loader, renderer)]);
+  dress = finished;
+  scene.add(dress.scene);
+  dress.addLights(scene);
+  room.scene.updateMatrixWorld(true);
+  const crates = [], chained = [];
+  room.scene.traverse((o) => {
+    const { solid, role } = o.userData;
+    if (role?.startsWith("start_")) starts[role.slice(6)] = o.position.clone();
+    if (role === "crate") crates.push(o);
+    if (solid === "ground") grounds.push(new THREE.Box3().setFromObject(o));
+    else if (solid === "box" || solid === "cylinder") addSolid(o, solid, role);
+    else if (solid === "chain") chained.push(o);
+    if (/^(wall|ceiling|cracked|exit|door|grate)/.test(o.name) && o.isMesh) blockers.push({ box: new THREE.Box3().setFromObject(o).expandByScalar(0.18), object: o });
+  });
+  for (const place of crates) {
+    const { x, y, z } = place.position;
+    addSolid(place, "box", "crate", new THREE.Box3(new THREE.Vector3(x - 0.6, y, z - 0.4), new THREE.Vector3(x + 0.6, y + 0.8, z + 0.4)));
+    if (y > 0.1) continue;
+    const shadow = makeShadow(1); // goes away with the crate, so it is not part of the light picture of the floor
+    shadow.scale.set(0.95, 0.72, 1);
+    shadow.position.set(x, 0.008, z);
+    scene.add(shadow);
+    shadows[place.name] = shadow;
+  }
+
+  hero = new Creature(boy);
+  hero.body.add(makeShadow(0.48));
+  bodies.hero = hero.body;
+  haddad = new Creature(monster);
+  haddad.body.add(makeShadow(1.15));
+  haddad.body.position.copy(starts.haddad);
+  haddad.body.rotation.y = Math.PI; // he waits on the platform and looks at the hero
+  bodies.haddad = haddad.body;
+  scene.add(bodies.hero, bodies.haddad);
+  hero.lamps.light(0); // nobody is in the watch yet
+  change = new Change(scene, dress, renderer, calm, sound);
+  player.position.copy(starts.hero);
+  const { centre, radius, box } = solids.find((s) => s.object.name === "platform");
+  Object.assign(platform, { x: centre.x, z: centre.z, y: box.max.y, radius });
+  captive = new Captive({
+    scene, dress, hero, haddad, player, solids, lines, platform, ground: bare, form: FORMS.haddad, shadow: shadowMaterial, sound, say,
+    groundUnder, pushOut, turnTo, drive, later, lookAt, throwHero, showForm, shake: (much) => (shake = Math.max(shake, much)), now: () => ({ player, hero, change, beast: captive.beast }),
+  }, props, chained, crates.map((o) => o.name));
+}
+
+// ---------------------------------------------------------------- bodies
+const softSpot = document.createElement("canvas");
+softSpot.width = softSpot.height = 64;
+const ink = softSpot.getContext("2d"), fade = ink.createRadialGradient(32, 32, 4, 32, 32, 32);
+fade.addColorStop(0, "rgb(0 0 0 / .62)");
+fade.addColorStop(1, "rgb(0 0 0 / 0)");
+ink.fillStyle = fade;
+ink.fillRect(0, 0, 64, 64);
+const shadowMaterial = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(softSpot), transparent: true, depthWrite: false });
+function makeShadow(radius) {
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), shadowMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.012;
+  return shadow;
+}
+
+const bodies = {};
+let hero, haddad; // the creatures themselves, once their files are here
+const me = () => (player.form === "hero" ? hero : haddad);
+const player = { get legs() { return me().feet; }, busy: null, thrown: null, form: "hero", position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0, aim: 0, goal: null, met: false, out: false };
+const look = { yaw: 0, pitch: -0.16 }; // yaw 0 looks at the cracked wall
+const input = { x: 0, y: 0 };
+const keys = new Set();
+
+// What the Use button would do here, and what to do next
+let hint = null, task = null;
+function showHint() {
+  const text = change.on ? "" : captive.offer()?.text ?? "", next = captive.task;
+  if (text !== hint) {
+    hint = text;
+    $("hint").dataset.hidden = String(!text);
+    if (text) $("hintText").textContent = text;
+    $("use").classList.toggle("ready", Boolean(text));
+  }
+  if (next !== task) {
+    task = next;
+    $("task").textContent = next;
+  }
+}
+
+function showForm() {
+  $("form").textContent = FORMS[player.form].label;
+  bodies.hero.visible = player.form === "hero";
+  bodies.haddad.visible = player.form === "haddad" || !player.met; // he waits on the platform until the first change
+}
+
+let sayTimer;
+function say(text, seconds = 3) {
+  $("say").textContent = text;
+  $("say").dataset.hidden = "false";
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => ($("say").dataset.hidden = "true"), seconds * 1000);
+}
+
+// ---------------------------------------------------------------- moving without passing through things
+function pushOut(position, form, own = null) { // own: the solid that is this body itself. It wears the chains, so they do not stop it
+  for (const solid of solids) {
+    const { box } = solid;
+    if (solid === own || (own && solid.thin) || !inTheWay(solid, position, form)) continue;
+    if (solid.round) {
+      const dx = position.x - solid.centre.x, dz = position.z - solid.centre.z;
+      const distance = Math.hypot(dx, dz), wanted = solid.radius + roomFor(solid, form);
+      if (distance >= wanted) continue;
+      const k = distance ? wanted / distance : 0;
+      position.x = solid.centre.x + (distance ? dx * k : wanted);
+      position.z = solid.centre.z + dz * k;
+      continue;
+    }
+    const nearX = Math.max(box.min.x, Math.min(position.x, box.max.x)), nearZ = Math.max(box.min.z, Math.min(position.z, box.max.z));
+    const dx = position.x - nearX, dz = position.z - nearZ, distance = Math.hypot(dx, dz);
+    if (distance >= form.radius) continue;
+    if (distance > 1e-6) {
+      position.x = nearX + (dx / distance) * form.radius;
+      position.z = nearZ + (dz / distance) * form.radius;
+    } else {
+      // The middle is inside the box: leave by the nearest side
+      const ways = [[position.x - box.min.x, "x", box.min.x - form.radius], [box.max.x - position.x, "x", box.max.x + form.radius], [position.z - box.min.z, "z", box.min.z - form.radius], [box.max.z - position.z, "z", box.max.z + form.radius]];
+      const [, axis, value] = ways.sort((a, b) => a[0] - b[0])[0];
+      position[axis] = value;
+    }
+  }
+}
+
+const inTheWay = (solid, position, form) => solid.box.max.y > position.y + STEP_UP && solid.box.min.y < position.y + ((solid.thin && form.ducks) || form.height);
+function isClear(position, form) {
+  return solids.every((solid) => {
+    if (!inTheWay(solid, position, form)) return true;
+    const { box } = solid;
+    const gap = solid.round ? Math.hypot(position.x - solid.centre.x, position.z - solid.centre.z) - solid.radius : Math.hypot(Math.max(box.min.x - position.x, 0, position.x - box.max.x), Math.max(box.min.z - position.z, 0, position.z - box.max.z));
+    return gap > roomFor(solid, form) - (solid.thin ? 0.12 : 0.01); // a chain moves, and gives way a little
+  });
+}
+
+// The nearest place where a bigger body fits, without going through anything to get there
+function findRoom(from, form) {
+  const place = from.clone(), way = new THREE.Vector3(), line = new THREE.Ray(), cut = new THREE.Vector3();
+  for (let far = 0; far < 2.2; far += 0.1) {
+    for (let i = 0; i < (far ? 32 : 1); i++) {
+      way.set(Math.sin((i * Math.PI) / 16), 0, Math.cos((i * Math.PI) / 16));
+      place.copy(from).addScaledVector(way, far);
+      if (!isClear(place, form)) continue;
+      const free = solids.every((solid) => {
+        if (!inTheWay(solid, from, form)) return true;
+        line.set(from, way).origin.y = (solid.box.min.y + solid.box.max.y) / 2;
+        return !line.intersectBox(solid.box, cut) || cut.distanceTo(line.origin) > far;
+      });
+      if (free) return place;
+    }
+  }
+  return null;
+}
+
+function groundUnder(position) {
+  let height = -Infinity;
+  const inside = (box) => position.x >= box.min.x && position.x <= box.max.x && position.z >= box.min.z && position.z <= box.max.z;
+  for (const box of grounds) if (inside(box)) height = Math.max(height, box.max.y);
+  for (const solid of solids) {
+    if (solid.thin || solid.box.max.y > position.y + STEP_UP) continue; // nobody stands on a hanging chain
+    const on = solid.round ? Math.hypot(position.x - solid.centre.x, position.z - solid.centre.z) <= solid.radius : inside(solid.box);
+    if (on) height = Math.max(height, solid.box.max.y);
+  }
+  return height;
+}
+
+// ---------------------------------------------------------------- the three actions
+function breakUp(solid, from = player.position) {
+  solids.splice(solids.indexOf(solid), 1);
+  const i = blockers.findIndex((b) => b.object === solid.object);
+  if (i >= 0) blockers.splice(i, 1);
+  const { name } = solid.object;
+  if (shadows[name]) shadows[name].visible = false;
+  for (const bit of dress.shatter(name, from)) {
+    pieces.push(bit);
+    scene.add(bit.piece);
+  }
+  if (solid.role === "crate") captive.crateBroke(name, solid.box.getCenter(new THREE.Vector3()));
+}
+
+// The nearest thing in front that can break. In a pile of crates the top one goes first, so none is left hanging in the air.
+function findTarget(form) {
+  const facing = new THREE.Vector3(-Math.sin(player.turn), 0, -Math.cos(player.turn));
+  const found = [];
+  for (const solid of solids) {
+    if (!["crate", "breakable_by_haddad"].includes(solid.role) || solid.box.min.y > player.position.y + form.height) continue;
+    const near = solid.box.clampPoint(player.position, new THREE.Vector3()).setY(player.position.y);
+    const way = near.clone().sub(player.position);
+    const distance = way.length();
+    if (distance > form.reach) continue;
+    if (distance > form.radius * 0.5 && way.normalize().dot(facing) < 0.35) continue;
+    found.push({ solid, near, distance });
+  }
+  return found.sort((a, b) => Math.round((a.distance - b.distance) * 100) || b.solid.box.max.y - a.solid.box.max.y)[0];
+}
+
+function hit() {
+  if (change.on || player.busy || player.thrown) return;
+  const form = FORMS[player.form];
+  const target = findTarget(form), creature = me();
+  let lean = 0;
+  if (target && form.low) {
+    const { min, max } = target.solid.box, from = player.position.y + creature.hitHeight;
+    lean = Math.min(0.65, Math.max(0, from - Math.max(max.y - 0.1, min.y)) / creature.hitReach);
+  }
+  if (!creature.swing(lean)) return;
+  player.goal = null;
+  if (!target) return void (player.aim = player.turn);
+  const at = target.solid.role === "crate" ? target.solid.box.getCenter(new THREE.Vector3()) : target.near;
+  player.aim = Math.atan2(player.position.x - at.x, player.position.z - at.z) + form.side;
+  if (form.step) player.goal = target.solid;
+  // what breaks, and when, is up to the fist: see strike
+}
+
+// Called along the path of the fist during a blow. True = it met something, and the blow has landed.
+let shake = 0;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function strike(fist) {
+  const touched = solids.filter((s) => !s.thin && s.box.max.y > player.position.y + STEP_UP && (s.round ? Math.max(Math.hypot(fist.x - s.centre.x, fist.z - s.centre.z) - s.radius, fist.y - s.box.max.y) : s.box.distanceToPoint(fist)) < FIST_SIZE);
+  if (!touched.length) return false;
+  const wall = touched.find((s) => s.role === "breakable_by_haddad"), crate = touched.find((s) => s.role === "crate");
+  shake = 1;
+  if (wall && player.form === "hero") {
+    shake = 0.25;
+    me().recoil();
+    say(player.met ? "This wall is too strong for you. Transform into Haddad first." : "This wall is too strong for you. But not for him.");
+  } else if (wall) {
+    breakUp(wall, fist);
+    say("The wall is down! Get out through the gap.");
+  } else if (crate) {
+    const pile = solids.filter((s) => s.role === "crate" && s.box.min.x < crate.box.max.x && s.box.max.x > crate.box.min.x && s.box.min.z < crate.box.max.z && s.box.max.z > crate.box.min.z);
+    breakUp(pile.sort((a, b) => b.box.max.y - a.box.max.y)[0], fist);
+  } else {
+    shake = 0.4;
+    me().recoil();
+  }
+  return true;
+}
+
+// How a body keeps its hands out of walls: the way back out for an arm from `from` to `tip`, or null when nothing is in its way
+const arm = new THREE.Ray(), entry = new THREE.Vector3(), out = new THREE.Vector3();
+function wayOut(from, tip) {
+  const far = arm.set(from, out.subVectors(tip, from).normalize()).origin.distanceTo(tip);
+  const { hand } = FORMS[player.form];
+  let most = 0;
+  for (const { box, thin, round, centre, radius } of solids) {
+    if (thin) { // a hanging chain: sideways, away from it
+      const x = tip.x - centre.x, z = tip.z - centre.z, near = Math.hypot(x, z), deep = radius + hand - near;
+      if (deep > most && near > 1e-4 && tip.y > box.min.y - hand && tip.y < box.max.y + hand) (most = deep), out.set(x / near, 0, z / near);
+      continue;
+    }
+    if (box.max.y <= STEP_UP) { // the platform: up
+      const deep = box.max.y + hand * 0.4 - tip.y;
+      if (deep > most && (round ? Math.hypot(tip.x - centre.x, tip.z - centre.z) < radius + hand * 0.4 : box.distanceToPoint(tip) < hand * 0.4)) (most = deep), out.set(0, 1, 0);
+      continue;
+    }
+    if (box.max.y < tip.y || box.containsPoint(from) || !arm.intersectBox(box, entry) || entry.distanceTo(from) > far) continue;
+    box.clampPoint(from, entry); // the place on this thing that is nearest to the shoulder
+    const x = from.x - entry.x, z = from.z - entry.z, near = Math.hypot(x, z);
+    if (near < 1e-4) continue;
+    const deep = ((entry.x - tip.x) * x + (entry.z - tip.z) * z) / near + 0.05;
+    if (deep > most) (most = deep), out.set(x / near, 0, z / near);
+  }
+  return most ? out.multiplyScalar(most) : null;
+}
+
+const other = () => (player.form === "hero" ? "haddad" : "hero");
+// Where the other body would stand if they changed now. The bigger one may need a step away from a wall
+function placeForOther() {
+  const waiting = solids.findIndex((s) => s.role === "waiting");
+  const kept = waiting >= 0 ? solids.splice(waiting, 1) : []; // he is about to become the player
+  const place = findRoom(player.position, FORMS[other()]);
+  solids.push(...kept);
+  return place;
+}
+
+// The bodies change places at once
+function swapBodies(place = placeForOther()) {
+  if (!place) return false;
+  const waiting = solids.findIndex((s) => s.role === "waiting");
+  if (waiting >= 0) solids.splice(waiting, 1);
+  player.form = other();
+  player.met = true;
+  player.goal = null;
+  hero.stop();
+  haddad.stop();
+  player.position.copy(place);
+  player.velocity.set(0, 0, 0);
+  player.spin = 0;
+  showForm();
+  return true;
+}
+
+// The change as the player sees it: he pushes the dial, the light runs over him, a flash, and the other body stands there
+let changePlace, slipping = false;
+function transform() {
+  if (me().swinging || change.on || player.busy || player.thrown) return; // finish the blow first
+  if (!player.met) return say("Your watch is empty.", 2);
+  changePlace = placeForOther();
+  if (!changePlace) return say("Not enough space to transform. Step away from the wall.");
+  player.goal = null;
+  player.aim = player.turn;
+  change.start(other(), false, hero.pressTime);
+  if (player.form === "hero") hero.pushDial();
+}
+
+function inTheFlash() {
+  if (change.to === "watch") return captive.taken();
+  swapBodies(placeForOther() ?? changePlace);
+  slipping = true;
+  if (player.form === "hero") hero.letGo(true);
+  else shake = 1;
+}
+
+// What the bodies do in the light: the monster bends over it, or leaves its place and goes into the watch
+function moveInTheLight() {
+  if (!change.live) return;
+  const { charge, since, first } = change, inside = player.met ? 1 : 0;
+  if (inside) haddad.bow = player.form === "haddad" && change.to === "hero" ? 0.55 * smooth(charge * 1.4) : player.form === "haddad" ? 0.6 * (1 - smooth(since / 0.6)) : 0;
+  hero.lamps.light(player.form === "hero" ? inside + Math.round((10 - inside) * (since < 0 ? charge : 1 - smooth(since / 0.5))) : inside);
+  if (!first || player.met) return;
+  const gone = smooth((charge - 0.22) / 0.7);
+  hero.heart.getWorldPosition(spot);
+  bodies.haddad.position.lerp(spot, gone * gone).y += 0.9 * Math.sin(Math.PI * gone) * (1 - gone);
+  bodies.haddad.scale.setScalar(Math.max(0.01, 1 - gone));
+  haddad.heart.getWorldPosition(spot);
+  haddad.glow.set(spot, 0.2 + 3.4 * smooth(charge * 2.2), charge ? 0.6 + 3 * charge : 0);
+}
+
+// Knocked back through the air. way: a flat direction
+function throwHero(way) {
+  if (player.thrown || player.form !== "hero" || change.on) return;
+  hero.stop();
+  hero.hands = player.busy = player.goal = null;
+  player.aim = player.turn;
+  player.velocity.set(0, 0, 0);
+  const front = -way.x * -Math.sin(player.turn) - way.z * -Math.cos(player.turn); // does he see it coming?
+  player.thrown = { way: way.clone(), y: hero.body.position.y, up: 1.75, time: 0, landed: 0, fold: front > -0.2 ? 1 : -0.45 };
+  shake = 1;
+}
+
+function fly(dt) {
+  const { thrown } = player;
+  thrown.time += dt;
+  if (thrown.landed) {
+    thrown.landed += dt;
+    hero.curl = thrown.fold * (1 - smooth(thrown.landed / 0.4));
+    if (thrown.landed > 0.4) (player.thrown = null), (hero.curl = 0);
+  } else {
+    thrown.up -= 9.8 * dt;
+    thrown.y += thrown.up * dt;
+    hero.curl = thrown.fold * smooth(thrown.time / 0.12);
+    if (thrown.up < 0 && thrown.y <= player.position.y) (thrown.landed = 1e-4), (shake = 0.4);
+  }
+  hero.bow = 0.55 * hero.curl;
+}
+
+// The camera turns to something that must not be missed. The player can still look away
+function lookAt(at, dt) {
+  const k = 1 - Math.exp(-dt * 3);
+  look.yaw += wrap(Math.atan2(player.position.x - at.x, player.position.z - at.z) - look.yaw) * k;
+  look.pitch += (-0.12 - look.pitch) * k;
+}
+
+function use() {
+  if (change.on || me().swinging || player.busy || player.thrown) return;
+  if (captive.use()) {
+    if (player.busy) player.aim = player.busy.aim;
+    return;
+  }
+  const door = solids.find((s) => s.role === "door");
+  if (door && door.box.distanceToPoint(player.position.clone().setY(1)) < 1.4) say("The door is locked from outside. Find another way out.");
+  else say("Nothing to use here.", 1.5);
+}
+
+// ---------------------------------------------------------------- one step of the game
+const wish = new THREE.Vector3(), wanted = new THREE.Vector3(), eye = new THREE.Vector3(), back = new THREE.Vector3(), ray = new THREE.Ray(), spot = new THREE.Vector3();
+const slip = new THREE.Vector3(), lastEye = new THREE.Vector3(), middleOf = new THREE.Vector3();
+let zoom = FORMS.hero.camera, wishFar = zoom; // metres from the eye to the camera: as it is, and as it would be without walls
+const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t), wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function freeWay(from, direction, far) {
+  ray.set(from, direction);
+  for (const { box } of blockers) if (!box.containsPoint(from) && ray.intersectBox(box, spot)) far = Math.min(far, spot.distanceTo(from));
+  return Math.max(0, far - 0.06); // never quite touching, or the next look from there would start inside the wall
+}
+
+// How far the camera may stand from the eye. room: up to the nearest wall or the floor. calm: the same, but it also looks to both
+// sides, so that it begins to come closer before the corner of a wall is in the way. Then it glides and does not jump.
+const ASIDE = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1], GLIDE = 3; // radians, and metres it may come closer in a radian
+const platform = { x: 0, z: 0, y: 0, radius: 0 }, aside = new THREE.Vector3(); // y: its top. Filled when the room has loaded
+function cameraRoom(from, yaw, pitch, far) {
+  const flat = Math.cos(pitch), towards = (yaw) => aside.set(Math.sin(yaw) * flat, -Math.sin(pitch), Math.cos(yaw) * flat);
+  const way = towards(yaw);
+  let soft = far;
+  if (way.y < 0) { // looking up: it stays over the floor, and over the platform
+    const { x, z } = platform, t = Math.max(0, Math.min(1, ((x - from.x) * way.x + (z - from.z) * way.z) / (flat * flat * far)));
+    const near = Math.hypot(from.x + way.x * far * t - x, from.z + way.z * far * t - z) - platform.radius;
+    const high = from.y - platform.y * smooth(1 - near / 1.5);
+    (soft = Math.min(far, Math.max(0.3, (high - 0.22) / -way.y))), (far = Math.min(far, Math.max(0.3, (high - 0.08) / -way.y)));
+  }
+  const room = freeWay(from, way, far);
+  let calm = Math.min(room, soft);
+  for (const k of ASIDE) {
+    if (GLIDE * k + 0.3 >= calm) break;
+    calm = Math.min(calm, GLIDE * k + freeWay(from, towards(yaw + k), far), GLIDE * k + freeWay(from, towards(yaw - k), far));
+  }
+  return { room, calm };
+}
+
+// Over the edge of a step he goes slowly, and along the edge he keeps to one side instead of limping with one foot up
+function mindTheStep(wish, { x, z }, form) {
+  for (const thing of ground.things(x, z, form.edge[0] + (form.speed ** 2 - form.climb ** 2) / 2 / form.brake)) {
+    if (!thing.climb) continue;
+    const far = thing.far(x, z), fast = wish.length();
+    thing.way(x, z, spot);
+    const off = wish.x * spot.x + wish.z * spot.z, ahead = off < 0 ? far : -far; // metres to the edge, less than 0 once he is past it
+    if (Math.abs(off) < 0.35 * fast) {
+      if (Math.abs(far) < form.radius) wish.addScaledVector(spot, (far < 0 ? -0.5 : 0.5) * fast);
+    } else if (ahead > -form.edge[1]) wish.setLength(Math.min(fast, Math.sqrt(form.climb ** 2 + 2 * form.brake * Math.max(0, ahead - form.edge[0]))));
+  }
+}
+
+// Turn towards a direction, slowly at first and at the end, and only as far as his legs allow. Returns what is left of the way
+function turnTo(who, target, dt, most, legs = null) {
+  let left = wrap(target - who.turn);
+  if (Math.abs(left) > 2.4 && left * who.spin < 0) left += 2 * Math.PI * Math.sign(who.spin); // straight behind him: go on the way he began
+  if (legs) most = Math.min(most, legs.room(Math.sign(left)) * 10);
+  const wants = Math.max(-most, Math.min(most, left * 8)), change = (most * dt) / 0.12;
+  who.spin += Math.max(-change, Math.min(change, wants - who.spin));
+  if (Math.abs(who.spin * dt) >= Math.abs(left) && who.spin * left >= 0) (who.turn += left), (who.spin = 0), (left = 0);
+  else (who.turn += who.spin * dt), (left -= who.spin * dt);
+  return left;
+}
+
+// One moment of walking: he turns to where he wants to go, and goes where he looks. With his back to it he turns on the spot first.
+const course = new THREE.Vector3();
+function drive(who, push, dt, form) {
+  course.copy(push);
+  let left = 0;
+  if (push.lengthSq() > (0.1 * form.speed) ** 2) {
+    mindTheStep(course, who.position, form);
+    const fast = course.length();
+    left = turnTo(who, Math.atan2(-course.x, -course.z), dt, form.spin * (1 - 0.6 * Math.min(1, who.velocity.length() / form.speed)), who.legs); // the faster he goes, the wider the turn
+    if (Math.abs(left) > 0.03) {
+      course.set(-Math.sin(who.turn), 0, -Math.cos(who.turn)).multiplyScalar(fast * Math.max(0, Math.min(1, (Math.cos(left) - 0.15) / 0.65)));
+      if (course.lengthSq() > 0.01) mindTheStep(course, who.position, form);
+    }
+  } else who.spin *= Math.exp(-dt * 25), (who.turn += who.spin * dt);
+  who.velocity.lerp(course, 1 - Math.exp(-dt * form.quick));
+  return left;
+}
+
+// Where he will be in a moment if he keeps going, so that a foot in the air knows where to land
+const soon = { legs: null, position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0 };
+function later(seconds, who = player, push = wanted, form = FORMS[player.form], own = null) {
+  const parts = Math.max(1, Math.ceil(seconds / 0.05)), dt = seconds / parts;
+  soon.position.copy(who.position);
+  soon.velocity.copy(who.velocity);
+  (soon.turn = who.turn), (soon.spin = who.spin);
+  for (let i = 0; i < parts; i++) {
+    drive(soon, push, dt, form);
+    soon.position.addScaledVector(soon.velocity, dt);
+    pushOut(soon.position, form, own);
+  }
+  return { x: soon.position.x, z: soon.position.z, yaw: soon.turn };
+}
+
+function step(dt) {
+  bodies.hero.scale.setScalar(1); // the change makes a body bigger or smaller only for the eye, after everything is worked out
+  bodies.haddad.scale.setScalar(1);
+  change.update(dt, inTheFlash);
+  hero.bow = player.form === "hero" && !change.on ? hero.bow + (0.95 * captive.duck() - hero.bow) * (1 - Math.exp(-dt * 11)) : 0;
+  if (player.thrown) fly(dt);
+  const { busy } = player, flies = player.thrown && !player.thrown.landed;
+  if (busy) {
+    if (busy.then && (busy.time += dt) >= busy.when) busy.then(), (busy.then = null);
+    else if (!busy.then && (busy.time += dt) > busy.long) player.busy = hero.hands = null;
+  }
+  const form = FORMS[player.form];
+  let x = input.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft"));
+  let y = input.y + (keys.has("KeyW") || keys.has("ArrowUp")) - (keys.has("KeyS") || keys.has("ArrowDown"));
+  const much = Math.hypot(x, y);
+  if (much > 1) (x /= much), (y /= much);
+  if (player.form === "hero" && (keys.has("ShiftLeft") || keys.has("ShiftRight"))) (x *= hero.walkSpeed / form.speed), (y *= hero.walkSpeed / form.speed); // a light push on the touch stick does the same
+  const s = Math.sin(look.yaw), c = Math.cos(look.yaw);
+  wish.set(x * c - y * s, 0, -x * s - y * c).multiplyScalar(form.speed);
+  const creature = me(), rooted = creature.swinging || change.on || busy || player.thrown; // both feet stay planted during a blow and a change
+  if (rooted) {
+    wish.set(0, 0, 0);
+    const left = creature.hitTime - creature.hit.time; // until the fist lands
+    if (player.goal && !creature.struck && left > 0.03) {
+      player.goal.box.clampPoint(player.position, spot).sub(player.position).y = 0;
+      const far = spot.length() - form.step;
+      if (far > 0) wish.copy(spot).setLength(far / Math.max(0.08, left));
+    }
+    if (busy) { // the last bit to the lock
+      const far = spot.subVectors(busy.at, player.position).setY(0).length() - 0.6;
+      if (far > 0) wish.copy(spot).setLength(Math.min(1.1, far * 5));
+    }
+  }
+  wanted.copy(wish);
+  let left = 0; // of a turn, radians
+  if (rooted) {
+    left = turnTo(player, player.aim, dt, form.spin * 2);
+    if (flies) player.velocity.copy(player.thrown.way).multiplyScalar(3.9);
+    else player.velocity.lerp(wish, 1 - Math.exp(-dt * form.quick * 2));
+  } else if (captive.mode === "tearing" && much < 0.1) { // he watches it
+    left = turnTo(player, Math.atan2(player.position.x - captive.beast.position.x, player.position.z - captive.beast.position.z), dt, form.spin * 0.5, player.legs);
+    player.velocity.lerp(wish, 1 - Math.exp(-dt * form.quick));
+  } else left = drive(player, wish, dt, form);
+  const { x: fromX, z: fromZ } = player.position;
+  player.position.addScaledVector(player.velocity, dt);
+  pushOut(player.position, form);
+  pushOut(player.position, form); // a second time for corners
+  if (hero.pressing && player.form === "hero") pushOut(player.position, { ...form, radius: form.radius + 0.16 * smooth(change.time / 0.15) }); // his elbows need a little more room
+  if (!isClear(player.position, form)) (player.position.x = fromX), (player.position.z = fromZ); // a gap that is too narrow: stay where you were
+
+  player.position.y = groundUnder(player.position); // the body itself follows its feet (feet.js)
+
+  const { body } = creature;
+  body.position.copy(player.position);
+  if (flies) body.position.y = Math.max(player.position.y, player.thrown.y);
+  body.rotation.y = player.turn;
+  creature.update(dt, dt && !player.thrown ? Math.hypot(player.position.x - fromX, player.position.z - fromZ) / dt : 0, much > 0.1 && !rooted, strike, wayOut, flies ? null : ground, player.position.y, later, { aim: player.turn + left, spin: player.spin, pace: form.pace });
+  captive.update(dt);
+  moveInTheLight();
+  showHint();
+
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const p = pieces[i];
+    p.speed.y -= 9.8 * dt;
+    p.piece.position.addScaledVector(p.speed, dt);
+    const { rotation } = p.piece;
+    (rotation.x += p.spin.x * dt), (rotation.y += p.spin.y * dt), (rotation.z += p.spin.z * dt);
+    if (p.piece.position.y < p.rest) (p.piece.position.y = p.rest), p.speed.multiplyScalar(0.3), p.spin.multiplyScalar(0.3);
+    if (p.life < 0.4) p.piece.scale.setScalar(Math.max(0.01, p.life / 0.4));
+    if ((p.life -= dt) < 0) scene.remove(p.piece), p.piece.children[0].geometry.dispose(), pieces.splice(i, 1);
+  }
+  if (dress.open === 1 && !dress.seen && !pieces.length) (dress.seen = true), dress.mirrorRoom(scene, [bodies.hero, bodies.haddad]); // the water shows the gap too
+  if (!player.out && player.position.z < -8.6) {
+    player.out = true;
+    say("You made it out. Room complete!", 6);
+  }
+
+  // The camera stands behind the right shoulder and comes closer when a wall is in the way
+  // During a change it goes round to his left side, down to the watch
+  const { view } = change;
+  let { yaw, pitch } = look;
+  if (view) {
+    const from = Math.atan2(Math.sin(yaw - player.turn), Math.cos(yaw - player.turn)), side = (from > 0.6 ? from - 2 * Math.PI : from); // 0: seen from behind, less than 0: from his left
+    yaw += view * Math.max(-1.1, Math.min(1.1, Math.max(-2.5, Math.min(change.first ? -0.6 : -0.95, side)) - side));
+    pitch += view * (-0.34 - pitch);
+  }
+  eye.copy(body.position).y += form.eye - 0.2 * view;
+  back.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  eye.addScaledVector(back, freeWay(eye, back, form.shoulder * (1 - view)));
+  if (slipping) (slip.subVectors(lastEye, eye)), (slipping = false); // the other body stands somewhere else and is taller: go there, do not jump
+  if (slip.lengthSq() > 1e-5) {
+    slip.multiplyScalar(Math.exp(-dt * 7));
+    const far = slip.length();
+    eye.addScaledVector(back.copy(slip).divideScalar(far), freeWay(eye, back, far));
+  }
+  lastEye.copy(eye);
+  back.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  wishFar += (form.camera + view * ((player.form === "haddad" ? 3.2 : change.first ? 2 : 1.4) - form.camera) - wishFar) * (1 - Math.exp(-dt * 8));
+  const { room, calm } = cameraRoom(eye, yaw, pitch, wishFar);
+  zoom = Math.min(room, zoom + (calm - zoom) * (1 - Math.exp(-dt * (calm < zoom ? 24 : 3.5))));
+  camera.position.copy(eye).addScaledVector(back, zoom);
+  camera.lookAt(eye);
+  if (shake > 0.01) {
+    shake *= Math.exp(-dt * 9);
+    if (!calm.matches) camera.position.add(spot.randomDirection().multiplyScalar(0.05 * shake)); // stays far inside the 18 cm it keeps from walls
+  }
+  body.visible = zoom > form.hide;
+  if (change.live) {
+    middleOf.copy(body.position).y += form.height * 0.55;
+    body.scale.setScalar(change.scale);
+  }
+  change.show(camera, creature, player.form === "hero" ? haddad : hero, middleOf);
+  dress.update(dt, camera, player.position, calm.matches);
+}
+
+// ---------------------------------------------------------------- keyboard and mouse
+const turnBy = (dx, dy, speed) => {
+  look.yaw -= dx * speed;
+  look.pitch = Math.max(-1.1, Math.min(0.55, look.pitch - dy * speed));
+};
+const ACTIONS = { hit, change: transform, use };
+const showSound = () => ($("sound").textContent = sound.off ? "Sound off" : "Sound on");
+function mute(off) {
+  sound.turn(off);
+  showSound();
+}
+showSound();
+$("sound").addEventListener("click", (event) => {
+  mute(!sound.off);
+  event.currentTarget.blur(); // or the space bar would press it again
+});
+addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^Arrow|^Space$/.test(event.code)) event.preventDefault();
+  if (event.repeat) return;
+  keys.add(event.code); // the place of the key, so an Arabic keyboard works too
+  if (event.code === "KeyQ") transform();
+  if (event.code === "KeyE") use();
+  if (event.code === "KeyM") mute(!sound.off);
+});
+addEventListener("keyup", (event) => keys.delete(event.code));
+addEventListener("blur", () => keys.clear());
+
+let noLock = !canvas.requestPointerLock; // some browsers refuse to hold the mouse: then dragging turns the view
+let drag = null;
+document.addEventListener("pointerlockerror", () => (noLock = true));
+document.addEventListener("mousemove", (event) => document.pointerLockElement === canvas && turnBy(event.movementX, event.movementY, LOOK_SPEED.mouse));
+
+// ---------------------------------------------------------------- touch
+const stick = { id: null, x: 0, y: 0 };
+const REACH = 46;
+function moveStick(event) {
+  let dx = event.clientX - stick.x, dy = event.clientY - stick.y;
+  const far = Math.hypot(dx, dy);
+  if (far > REACH) (dx *= REACH / far), (dy *= REACH / far);
+  $("knob").style.transform = `translate(${dx}px, ${dy}px)`;
+  const strength = Math.min(1, far / REACH);
+  const live = strength < 0.15 ? 0 : 1;
+  input.x = (live * dx) / REACH;
+  input.y = (live * -dy) / REACH;
+}
+function dropStick() {
+  stick.id = null;
+  input.x = input.y = 0;
+  $("knob").style.transform = "";
+  $("stick").removeAttribute("style");
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "touch") {
+    document.body.classList.add("touch");
+    if (event.clientX < innerWidth * 0.45 && stick.id === null) {
+      Object.assign(stick, { id: event.pointerId, x: event.clientX, y: event.clientY });
+      Object.assign($("stick").style, { left: `${event.clientX}px`, top: `${event.clientY}px` });
+      return moveStick(event);
+    }
+    if (!drag) drag = { id: event.pointerId, x: event.clientX, y: event.clientY, speed: LOOK_SPEED.touch };
+    return;
+  }
+  canvas.focus({ preventScroll: true });
+  if (event.button !== 0) return;
+  if (document.pointerLockElement === canvas) return hit();
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, speed: LOOK_SPEED.mouse * 1.6, moved: 0 };
+  if (!noLock) Promise.resolve(canvas.requestPointerLock()).catch(() => (noLock = true));
+});
+addEventListener("pointermove", (event) => {
+  if (event.pointerId === stick.id) return moveStick(event);
+  if (event.pointerId !== drag?.id || document.pointerLockElement) return;
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  turnBy(dx, dy, drag.speed);
+  (drag.x = event.clientX), (drag.y = event.clientY);
+});
+for (const kind of ["pointerup", "pointercancel"]) {
+  addEventListener(kind, (event) => {
+    if (event.pointerId === stick.id) return dropStick();
+    if (event.pointerId !== drag?.id) return;
+    if (kind === "pointerup" && noLock && event.pointerType !== "touch" && drag.moved < 5) hit(); // a click without a drag
+    drag = null;
+  });
+}
+for (const [id, action] of Object.entries(ACTIONS)) {
+  $(id).addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    action();
+  });
+}
+addEventListener("contextmenu", (event) => event.preventDefault());
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+
+// ---------------------------------------------------------------- run
+// As sharp as the device can keep up with. Two slow seconds take away some pixels. If that made it no quicker, the pixels
+// were not the reason and come back. Five quick seconds give a few back, but for a minute not as many as were too much.
+const sharp = { slow: 0, quick: 0, most: SHARPEST, forget: 0, from: 0, fps: 0, rest: 0 };
+function keepUp(fps, now) {
+  const at = renderer.getPixelRatio();
+  if (now > sharp.forget) sharp.most = SHARPEST;
+  sharp.slow = fps < 45 ? sharp.slow + 1 : 0;
+  sharp.quick = fps > 56 ? sharp.quick + 1 : 0;
+  if (sharp.slow >= 2) {
+    sharp.slow = 0;
+    if (sharp.from && fps < sharp.fps * 1.08) {
+      renderer.setPixelRatio(sharp.from);
+      (sharp.from = 0), (sharp.rest = now + 30000);
+    } else if (at > BLURRIEST && now > sharp.rest) {
+      (sharp.from = at), (sharp.fps = fps), (sharp.most = at * 0.95), (sharp.forget = now + 60000);
+      renderer.setPixelRatio(Math.max(BLURRIEST, at * 0.85));
+    }
+  } else if (sharp.quick >= 5) {
+    (sharp.quick = 0), (sharp.from = 0);
+    if (at * 1.08 <= sharp.most) renderer.setPixelRatio(at * 1.08);
+  }
+}
+
+let frames = 0, since = 0, before = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - before) / 1000 || 0);
+  before = now;
+  step(dt);
+  renderer.render(scene, camera);
+  frames++;
+  if (now - since > 1000) {
+    const fps = (frames * 1000) / (now - since);
+    if (now - since < 1500) keepUp(fps, now); // a longer second means the page was in the back
+    $("stats").textContent = `${Math.round(fps)} fps · ${renderer.info.render.triangles.toLocaleString("en-US")} tris · ${renderer.info.render.calls} draws`;
+    (frames = 0), (since = now);
+  }
+}
+
+try {
+  say("Loading…", 600);
+  THREE.DefaultLoadingManager.onProgress = (file, done, all) => say(`Loading… ${Math.round((100 * done) / Math.max(all, 27))}%`, 600); // counts files, not bytes
+  await loadRoom();
+  THREE.DefaultLoadingManager.onProgress = undefined;
+  captive.begin();
+  showForm();
+  dress.mirrorRoom(scene, [bodies.hero, bodies.haddad]);
+  renderer.compile(scene, camera); // the light of the change too, so the first one does not stop the picture
+  window.game = { dress, player, look, input, keys, solids, captive, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, transform, swapBodies, change, use, hero, haddad, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
+  renderer.setAnimationLoop(frame);
+  say("Something is chained up in here. Find a way to free it.", 6);
+} catch (error) {
+  say("The room could not load. Check that the server is running, then refresh the page.", 60);
+  console.error(error);
+}

@@ -1,0 +1,15 @@
+{
+ "about": "How scripts/47 puts the painted head on the body. Metres, body coordinates (feet on 0, face towards -Y).",
+ "body": "models/work/hero_body/painted.blend",
+ "body_scale": 0.5,
+ "turn_body": 24,
+ "head": "models/work/hero_head/painted.blend",
+ "scale": 0.12417,
+ "move": [0.0, 0.018, 1.352],
+ "rim": {"y": -0.021, "z": 1.396, "slope": 0.303},
+ "old_neck": {"box": [[-0.085, -0.06, 1.33], [0.085, 0.14, 1.50]], "around": 0.050, "free_above": 1.395, "red_over_blue": 0.035},
+ "collar_middle": [0.0, 0.031],
+ "gap": 0.002,
+ "soft": 0.014,
+ "cut": [0.4767, 0.274]
+}
