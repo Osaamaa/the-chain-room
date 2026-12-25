@@ -80,8 +80,12 @@ export class Creature {
         this.heart.position.copy(this.lamps.middle).applyMatrix4(part.bindMatrix).applyMatrix4(part.skeleton.boneInverses[arm]);
         part.skeleton.bones[arm].add(this.heart);
       } else if (name.startsWith("watch_")) part.material = new THREE.MeshPhongMaterial({ vertexColors: true, specular: name === "watch_metal" ? "#8d9098" : "#2c2c30", shininess: 40 });
-      else part.material = new THREE.MeshLambertMaterial({ map, normalMap, normalScale, color }); // old graphics cards draw it much faster
-      if (name !== "watch_glow") this.glow.wear(part.material);
+      else if (name === "gear_solid") part.material = new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#3a3c42", shininess: 30 }); // what the guard carries (scripts/79)
+      else if (name.startsWith("gear_")) { // the tip of his baton and the glass of his torch shine by themselves
+        part.material = new THREE.MeshBasicMaterial({ toneMapped: false });
+        (this.gear ??= {})[name.slice(5)] = part;
+      } else part.material = new THREE.MeshLambertMaterial({ map, normalMap, normalScale, color }); // old graphics cards draw it much faster
+      if (!part.material.isMeshBasicMaterial) this.glow.wear(part.material);
       part.frustumCulled = false; // a blow reaches outside the box of the building pose
     });
     this.fist = model.getObjectByName(FIST);
@@ -275,6 +279,11 @@ export class Creature {
     this.lamps.push(this.pressing ? smooth(Math.max(0, Math.min(1, 1 + since / 0.04))) * (1 - smooth(Math.max(0, Math.min(1, (since - PUSHED) / (LET_GO - PUSHED))))) : 0);
   }
 
+  // How much of each clip is seen. A body with more clips gives them their share here (guard_body.js)
+  weigh(much) {
+    for (const [name, share] of Object.entries(much)) if (this[name]) this[name].setEffectiveWeight(share);
+  }
+
   // speed: how fast the body really moved over the floor. touch(point): called along the path of the fist, true = it met something
   // ground: what the feet can meet (ground.js), floor: how high the middle of the body stands
   // later(seconds): where he will be then. turn: { aim: where he wants to look, spin: radians a second, pace: seconds for a step of the turn,
@@ -307,12 +316,7 @@ export class Creature {
     if (leaps) (this.walk.timeScale = this.run.timeScale = 0), (this.walk.time = (jump.phase % 1) * walk), (this.run.time = (jump.phase % 1) * run); // out of a run: the legs go on as far as the jump is
     this.lastBlow = Math.max(0, this.lastBlow - dt / this.after);
     const blow = smooth(this.blow), last = smooth(this.lastBlow) * (1 - blow), stride = smooth(this.stride), sign = smooth(this.sign), rest = (1 - blow - last) * (1 - sign);
-    this.hit.setEffectiveWeight(blow);
-    this.last.setEffectiveWeight(last);
-    if (this.press) this.press.setEffectiveWeight(sign * (1 - blow - last));
-    this.walk.setEffectiveWeight(stride * rest * (1 - hurry));
-    if (this.run) this.run.setEffectiveWeight(stride * rest * hurry);
-    this.idle.setEffectiveWeight((1 - stride) * rest);
+    this.weigh({ hit: blow, last, press: sign * (1 - blow - last), walk: stride * rest * (1 - hurry), run: stride * rest * hurry, idle: (1 - stride) * rest });
 
     // A fist crosses half a metre between two pictures, so follow it in small steps
     const parts = this.swinging && !this.struck ? Math.max(1, Math.ceil(dt * 240)) : 1;

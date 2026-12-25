@@ -22,7 +22,7 @@ import OpenImageIO as oiio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paint_tools import read, smaller, write
 
-NAMES = ["chain_room", "hero", "haddad", "saeq", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor", "power_room_look/room"]
+NAMES = ["chain_room", "hero", "haddad", "saeq", "guard", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor", "power_room_look/room", "guard_hall_look/room"]
 QUALITY = {"colour": 84, "slopes": 86, "fine": 80}
 FINE = {"haddad": 1536}  # his wrinkles are so fine that one sees it when their picture has only 1024 points a side. The others get by with that
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}

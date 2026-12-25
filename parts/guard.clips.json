@@ -1,0 +1,341 @@
+{
+ "about": "Clips of the guard, cut out of recordings of real people (downloads/cmu_mocap). part and round in seconds of the recording. arms_out: degrees his arms hang further from the vest. Made by scripts/78.",
+ "fps": 30,
+ "like": "carry",
+ "standing": {
+  "104": [
+   "104_28",
+   0.0,
+   0.3
+  ],
+  "77": [
+   "77_02",
+   0.5,
+   7.0
+  ],
+  "76": [
+   "76_04",
+   0.0,
+   0.3
+  ],
+  "90": [
+   "90_17",
+   0.2,
+   1.0
+  ],
+  "02": [
+   "02_05",
+   0.0,
+   0.2
+  ],
+  "79": [
+   "79_73",
+   0.0,
+   0.3
+  ],
+  "111": [
+   "111_06",
+   11.0,
+   12.0
+  ]
+ },
+ "arms_out": {
+  "Left": 8,
+  "Right": 8
+ },
+ "clips": {
+  "idle": {
+   "from": "77_02",
+   "loop": true,
+   "part": [
+    0.3,
+    5.7
+   ],
+   "seam": 1.0,
+   "flat": true,
+   "roll": {
+    "Right": -35
+   }
+  },
+  "walk": {
+   "from": "104_02",
+   "loop": true,
+   "part": [
+    1.0,
+    3.6
+   ],
+   "round": [
+    0.9,
+    1.5
+   ],
+   "arms_out": {
+    "Left": 13,
+    "Right": 12
+   },
+   "roll": {
+    "Right": -40
+   },
+   "longer": 1.15
+  },
+  "run": {
+   "from": "104_37",
+   "loop": true,
+   "part": [
+    0.14,
+    0.3
+   ],
+   "round": [
+    0.55,
+    0.85
+   ],
+   "seam": 0.2,
+   "low": 0.13,
+   "still": 3.2,
+   "shortest": 0.06,
+   "roll": {
+    "Right": -10
+   },
+   "clear": {
+    "Left": 0.08,
+    "Right": 0.19
+   },
+   "arms_out": {
+    "Left": 8,
+    "Right": 14
+   },
+   "arms_side": {
+    "Right": 10
+   }
+  },
+  "alert": {
+   "from": "77_03",
+   "loop": true,
+   "part": [
+    3.0,
+    8.0
+   ],
+   "seam": 0.8,
+   "roll": {
+    "Right": 30
+   },
+   "arms_out": {
+    "Left": 8,
+    "Right": 10
+   }
+  },
+  "hit": {
+   "from": "02_07",
+   "part": [
+    0.45,
+    2.3
+   ],
+   "arms": {
+    "Left": [
+     "guard_arm",
+     0.85
+    ]
+   },
+   "shown": 14,
+   "wide": 2.0,
+   "wrist": 1.0,
+   "roll": {
+    "Right": 80
+   },
+   "arms_side": {
+    "Right": 18
+   },
+   "tempo": [
+    [
+     0,
+     1.7
+    ],
+    [
+     0.3,
+     1.7
+    ],
+    [
+     0.55,
+     2.1
+    ],
+    [
+     1.0,
+     1.9
+    ],
+    [
+     1.3,
+     1.25
+    ],
+    [
+     2,
+     1.25
+    ]
+   ],
+   "hits_at": 1.35
+  },
+  "fall": {
+   "from": "90_18",
+   "part": [
+    0.55,
+    2.0
+   ],
+   "thrown": true,
+   "shown": 12,
+   "wide": 3.2,
+   "arms": {
+    "Right": [
+     "lie_arm",
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0.45,
+       0
+      ],
+      [
+       0.95,
+       1
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    ],
+    "Left": [
+     "lie_arm",
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0.6,
+       0
+      ],
+      [
+       1.1,
+       1
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    ]
+   },
+   "sudden": 0.3,
+   "ends_at": [
+    0.1,
+    0.9,
+    0.01,
+    0.32
+   ]
+  },
+  "rise": {
+   "takes": [
+    [
+     "90_18",
+     1.8,
+     2.3,
+     0
+    ],
+    [
+     "111_06",
+     1.3,
+     3.4,
+     0.45
+    ],
+    [
+     "111_06",
+     5.8,
+     10.5,
+     0.5
+    ]
+   ],
+   "thrown": true,
+   "ends_upright": [
+    1.6,
+    6
+   ],
+   "shown": 14,
+   "wide": 3.0,
+   "arms": {
+    "Right": [
+     "lie_arm",
+     [
+      [
+       0,
+       1
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.9,
+       0
+      ],
+      [
+       9,
+       0
+      ]
+     ]
+    ],
+    "Left": [
+     "lie_arm",
+     [
+      [
+       0,
+       1
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.9,
+       0
+      ],
+      [
+       9,
+       0
+      ]
+     ]
+    ]
+   },
+   "tempo": [
+    [
+     0,
+     1
+    ],
+    [
+     1.2,
+     1.2
+    ],
+    [
+     2,
+     1.6
+    ],
+    [
+     7,
+     1.6
+    ]
+   ],
+   "sudden": 0.3,
+   "on_the_floor": true,
+   "calm_arms": 1.6,
+   "may_press": 0.02,
+   "off_the_floor": 0.045,
+   "off_the_body": 0.045,
+   "head_follows": 0.5,
+   "skin": 1.7,
+   "skin_why": "In the deepest crouch (3.5 s) the cloth under his chin and at his ankles stretches a little more than in any other clip. Looked at closely: nothing to see."
+  }
+ },
+ "roll": {
+  "Right": 0,
+  "Left": 0
+ }
+}

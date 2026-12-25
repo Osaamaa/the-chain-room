@@ -1,0 +1,6 @@
+{
+  "note": "The cameras the grey pictures were taken with, in the metres of the game (three.js: x, height, -y of the plan). fov = up and down, in degrees. The finished room is compared with the painted pictures from these places.",
+  "size": [1536, 864],
+  "room_1": { "eye": [39.8, 3.6, -6.4], "at": [51, 0.6, -7.6], "fov": 70, "taken_with": "windows brighter than in the game, no guard, no torch, no bodies" },
+  "room_2": { "eye": [57.4, 3.7, -5.4], "at": [50.5, 0.6, -11], "fov": 74, "taken_with": "windows brighter than in the game, no guard, no torch, no bodies" }
+}

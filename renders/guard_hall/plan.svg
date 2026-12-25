@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1686.3999999999999 669.6" font-family="Segoe UI, sans-serif"><rect width="100%" height="100%" fill="#1b1d20"/>
+<rect x="-62.0" y="223.2" width="272.8" height="223.2" fill="#3c3d40" />
+<rect x="210.8" y="24.8" width="1184.2" height="620.0" fill="#4a4c4e" />
+<rect x="1395.0" y="396.8" width="266.6" height="223.2" fill="#4a4c4e" />
+<polygon points="812.2,179.8 315.0,433.1 315.0,-73.5" fill="#fff2cc" opacity=".25"/>
+<rect x="210.8" y="427.8" width="37.2" height="217.0" fill="#7E8285" stroke="#111"/>
+<rect x="210.8" y="24.8" width="37.2" height="217.0" fill="#7E8285" stroke="#111"/>
+<rect x="248.0" y="626.2" width="1128.4" height="18.6" fill="#7E8285" stroke="#111"/>
+<rect x="248.0" y="24.8" width="1128.4" height="18.6" fill="#7E8285" stroke="#111"/>
+<rect x="1376.4" y="601.4" width="18.6" height="43.4" fill="#7E8285" stroke="#111"/>
+<rect x="1376.4" y="24.8" width="18.6" height="390.6" fill="#7E8285" stroke="#111"/>
+<rect x="1395.0" y="601.4" width="266.6" height="18.6" fill="#7E8285" stroke="#111"/>
+<rect x="1395.0" y="396.8" width="266.6" height="18.6" fill="#7E8285" stroke="#111"/>
+<rect x="1643.0" y="415.4" width="18.6" height="186.0" fill="#7E8285" stroke="#111"/>
+<rect x="446.4" y="266.6" width="272.8" height="136.4" fill="#6A6257" stroke="#111"/>
+<rect x="905.2" y="266.6" width="272.8" height="136.4" fill="#6A6257" stroke="#111"/>
+<rect x="480.5" y="570.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="610.7" y="570.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="939.3" y="570.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="1069.5" y="570.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="480.5" y="43.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="610.7" y="43.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="939.3" y="43.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="1069.5" y="43.4" width="74.4" height="55.8" fill="#55626C" stroke="#111"/>
+<rect x="1292.7" y="43.4" width="18.6" height="18.6" fill="#3C3D40" stroke="#111"/>
+<rect x="1379.5" y="415.4" width="12.4" height="186.0" fill="#8C4A3A" />
+<polygon points="347.2,179.8 347.2,489.8 812.2,489.8 812.2,179.8 1277.2,179.8 1277.2,489.8 812.2,489.8 812.2,179.8" fill="none" stroke="#e8b020" stroke-width="3" stroke-dasharray="10 8"/>
+<circle cx="347.2" cy="489.8" r="8.7" fill="#e8b020" />
+<circle cx="812.2" cy="179.8" r="8.7" fill="#e8b020" />
+<circle cx="1277.2" cy="489.8" r="8.7" fill="#e8b020" />
+<circle cx="582.8" cy="604.5" r="18.6" fill="#e08a3a" />
+<circle cx="1041.6" cy="604.5" r="18.6" fill="#e08a3a" />
+<circle cx="582.8" cy="65.1" r="18.6" fill="#e08a3a" />
+<circle cx="1041.6" cy="65.1" r="18.6" fill="#e08a3a" />
+<circle cx="812.2" cy="179.8" r="18.6" fill="#cfd3d6" />
+<text x="812.2" y="151.9" font-size="15" fill="#e9e6dc" text-anchor="middle">Guard</text>
+<circle cx="1302.0" cy="54.6" r="8.7" fill="#ff7a2a" />
+<text x="1302.0" y="96.1" font-size="15" fill="#e9e6dc" text-anchor="middle">hand lever</text>
+<text x="1320.6" y="520.8" font-size="15" fill="#e9e6dc" text-anchor="middle">gate</text>
+<text x="1525.2" y="520.8" font-size="15" fill="#e9e6dc" text-anchor="middle">way out</text>
+<circle cx="74.4" cy="334.8" r="18.6" fill="#e08a3a" opacity=".6"/>
+<text x="80.6" y="303.8" font-size="15" fill="#e9e6dc" text-anchor="middle">wakes up</text>
+<text x="582.8" y="341.0" font-size="15" fill="#e9e6dc" text-anchor="middle">block 1</text>
+<text x="1041.6" y="341.0" font-size="15" fill="#e9e6dc" text-anchor="middle">block 2</text>
+<circle cx="347.2" cy="334.8" r="77.5" fill="#a07860" opacity=".6"/>
+<text x="347.2" y="341.0" font-size="15" fill="#e9e6dc" text-anchor="middle">Haddad</text>
+</svg>

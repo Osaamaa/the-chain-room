@@ -1,0 +1,30 @@
+{
+ "about": "How scripts/77 paints the guard. Units: he stands 3.3 m tall while he is painted.",
+ "slope": [
+  0.25,
+  0.55
+ ],
+ "mirror_from": 0.12,
+ "cell": 0.05,
+ "drawing": 1.0,
+ "helmet_from": 2.8,
+ "light_off": 0.6,
+ "shade": 0.55,
+ "shade_reach": 0.35,
+ "visor": 0.03,
+ "visor_rough": 0.14,
+ "full_picture": "references/guard/pose.png",
+ "full_picture_at": [
+  0.6855,
+  -235.4,
+  -6.9
+ ],
+ "visor_box": [
+  2.9,
+  3.2,
+  -0.02
+ ],
+ "gloves_from": 0.8,
+ "metal_tone": 0.72,
+ "steel": 0.7
+}

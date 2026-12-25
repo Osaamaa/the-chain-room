@@ -287,6 +287,24 @@ if "neck" in RULES:  # head and jacket are two skins, one inside the other: the 
     log(f"neck: {int(head_skin.sum())} points of the head, {int(close.sum() - head_skin.sum())} of the collar")
 
 
+if "helmet" in RULES:  # one skin with the neck, but hard: it follows only the head, and all the bending happens in the neck below it
+    r = RULES["helmet"]
+    centre, high = rig.head["Neck"][:2], V[:, 2]
+    round_ = np.linalg.norm(V[:, :2] - centre, axis=1)
+    shell = np.maximum(step((high - r["from"]) / (r["full"] - r["from"])), (V[:, 1] < r["front"]) & (high > r["front_from"]))
+    close = ((round_ < r["within"]) & (high > r["neck_from"])) | (shell > 0)
+    top = np.where(close, shell, 0)
+    neck = np.where(close, np.maximum(step((high - r["neck_from"]) / (r["neck_full"] - r["neck_from"])) * step((r["within"] - round_) / r["soft"]), top), 0)
+    rule = np.zeros_like(W)
+    rule[:, I["Neck"]], rule[:, I["Head"]] = neck - np.minimum(top, neck), np.minimum(top, neck)
+    rest = W.copy()
+    rest[:, [I["Neck"], I["Head"]]] = 0
+    rest[rest.sum(1) < 1e-6, I["Spine2"]] = 1
+    rest /= rest.sum(1, keepdims=True)
+    W = np.where(close[:, None], rest * (1 - np.maximum(neck, top))[:, None] + rule, W)
+    log(f"helmet: {int((top > 0.99).sum())} points follow only the head, {int(((neck > 0) & (top < 0.99)).sum())} bend in the neck")
+
+
 def keep_four(W):
     low = np.partition(W, -4, axis=1)[:, -4][:, None]
     W = np.where(W >= low, W, 0)
@@ -295,6 +313,7 @@ def keep_four(W):
 
 
 W = keep_four(W)
+assert np.isfinite(W).all()
 # ---------------------------------------------------------------- where a test pose tears or folds the skin, mix with the neighbours
 body.data.calc_loop_triangles()
 T = np.empty(len(body.data.loop_triangles) * 3, np.int32)

@@ -1,11 +1,12 @@
-"""Pictures for the power room, all made by code, packed small into models/power_room_look/. The same rules as in 64_paint_corridor.py:
+"""Pictures for the power room, all made by code, packed small into models/power_room_look/. The hall of the guard too: add guard_hall.
+The same rules as in 64_paint_corridor.py:
 tiles, plaster, wear and the riveted plates are borrowed from the corridor, concrete, iron and rust from the first room.
 
 signs  the seven signs on one sheet, laid out by 68_dress_power_room.py
 marks  what never repeats, one picture for each page: dirt, burns and cracks (red), missing tiles and peeled paint (green), rust (blue)
 light  the four lights from 69_light_power_room.py, as four grey quarters of one picture
 
-Run: D:/Blender/app/blender-5.2.6-windows-x64/5.2/python/bin/python.exe scripts/70_paint_power_room.py [signs] [marks or marks_long, marks_short, marks_floor, marks_ceiling] [light]
+Run: D:/Blender/app/blender-5.2.6-windows-x64/5.2/python/bin/python.exe scripts/70_paint_power_room.py [guard_hall] [signs] [marks or marks_long, marks_short, marks_floor, marks_ceiling] [light]
 """
 import json
 import math
@@ -20,16 +21,33 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paint_tools import blot, cloud, crack, display, draw, even, mix, noise, read, smaller, step, write  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK, OUT = os.path.join(ROOT, "models", "work", "power_room"), os.path.join(ROOT, "models", "power_room_look")
+ROOM = "guard_hall" if "guard_hall" in sys.argv else "power_room"
+WORK, OUT = os.path.join(ROOT, "models", "work", ROOM), os.path.join(ROOT, "models", ROOM + "_look")
 os.makedirs(OUT, exist_ok=True)
-wanted = sys.argv[1:] or ["signs", "marks", "light"]
-plan = json.load(open(os.path.join(ROOT, "parts", "power_room.parts.json"), encoding="utf-8"))
+wanted = [a for a in sys.argv[1:] if a != ROOM] or ["signs", "marks", "light"]
+plan = json.load(open(os.path.join(ROOT, "parts", ROOM + ".parts.json"), encoding="utf-8"))
 atlas = json.load(open(os.path.join(WORK, "atlas.json"), encoding="utf-8"))
 look, began = plan["look"], time.time()
 save = lambda name, px, quality=82: write(os.path.join(OUT, name + ".webp"), px, quality)
 
 # ---------------------------------------------------------------- signs
-if "signs" in wanted:
+PAINTS = {"orange": (0.4, 0.085, 0.014), "green": (0.013, 0.1, 0.055)}
+
+
+def filled(triangles, wide, high, W, H):
+    """Letters from script 76: triangles in metres on the sheet, drawn as white on black"""
+    out = np.zeros((H, W), np.float32)
+    for t in triangles * [W / wide, H / high] - 0.5:
+        (i0, j0), (i1, j1) = np.maximum(np.floor(t.min(0)).astype(int), 0), np.ceil(t.max(0)).astype(int) + 1
+        x, y = np.meshgrid(np.arange(i0, min(i1, W)), np.arange(j0, min(j1, H)))
+        side = [(b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) for a, b in zip(t, np.roll(t, -1, 0))]
+        out[j0:j1, i0:i1][np.all([s >= 0 for s in side], 0) | np.all([s <= 0 for s in side], 0)] = 1
+    return out
+
+
+def white_letters():
+    if ROOM == "guard_hall":
+        return filled(np.load(os.path.join(WORK, "letters.npy")), *atlas["sheet"], 2048, 1536)[:, :, None]
     letters, (wide, high) = os.path.join(WORK, "letters.png"), atlas["sheet"]
     W, H = 2048, 1536
     k, puts = W / wide, []
@@ -66,20 +84,26 @@ function Put-Arrow($way, $x, $y, $w, $h) {
   $g.DrawLines($pen, [Drawing.PointF[]]@((New-Object Drawing.PointF ($tip + $d * $h * 0.5), ($y + $h * 0.08)), (New-Object Drawing.PointF ($tip + $d * $h * 0.13), $m), (New-Object Drawing.PointF ($tip + $d * $h * 0.5), ($y + $h * 0.92))))
 }
 """ % (W, H) + "\n".join(puts) + "\n$b.Save('" + letters.replace("\\", "/") + "'); $g.Dispose(); $b.Dispose()"], check=True)
-    white = smaller(read(letters)[:, :, :1], 2)[:, :, 0]
+    return read(letters)[:, :, :1]
+
+
+if "signs" in wanted:
+    white, (wide, high), (W, H) = smaller(white_letters(), 2)[:, :, 0], atlas["sheet"], (2048, 1536)
     u, v = np.meshgrid((np.arange(W // 2) + 0.5) / (W // 2) * wide, (np.arange(H // 2) + 0.5) / (H // 2) * high)
     out = np.full((H // 2, W // 2, 3), 0.03)
     for n, (name, sign) in enumerate(atlas["signs"].items()):
         (x, y), (w, h) = sign["at"], sign["size"]
         here = (u >= x) & (u < x + w) & (v >= y) & (v < y + h)
         s, t = u - x, v - y
-        paint = (0.022, 0.032, 0.026) if name.startswith("generator") else (0.4, 0.085, 0.014)
+        paint = PAINTS[sign["paint"]] if "paint" in sign else (0.022, 0.032, 0.026) if name.startswith("generator") else PAINTS["orange"]
         rim = np.minimum(np.minimum(s, w - s), np.minimum(t, h - t))
         fine, middle = cloud(u, v, 0.05, 10 + n, 5, rough=0.65), cloud(u, v, 0.4, 30 + n, 5)
-        gone = np.maximum(step(0.0, 0.006, 0.004 + 0.02 * (fine - 0.45) * 2.0 - rim), step(0.972, 0.982, even(fine * 0.8 + 0.5 * middle)))
+        gone = np.maximum(step(0.0, 0.006, 0.004 + 0.02 * (fine - 0.45) * 2.0 - rim), step(*((0.985, 0.992) if ROOM == "guard_hall" else (0.972, 0.982)), even(fine * 0.8 + 0.5 * middle)))
         for a in (0.035, w - 0.035):  # rust runs down from the screws
             for b in (0.035, h - 0.035):
                 gone = np.maximum(gone, 0.7 * np.clip(1.3 - np.abs(s - a) / 0.008, 0, 1) * step(0, 0.01, b - t) * np.exp(-np.maximum(0, b - t) / 0.05))
+        if ROOM == "guard_hall":  # these signs show the way: rust keeps off their letters
+            gone = gone * (1 - 0.85 * white)
         face = mix(np.array(paint), np.array([0.55, 0.54, 0.49]), (white * (1 - 0.5 * step(0.9, 0.94, even(fine))))[:, :, None])
         face = face * (0.68 + 0.55 * middle)[:, :, None] * (1 - 0.3 * step(0.55, 0.9, noise(u, v, 0.02, 0.4, 60 + n)))[:, :, None]
         face = mix(face, np.array([0.085, 0.036, 0.016]) * (0.5 + fine[:, :, None]), gone[:, :, None])
@@ -145,7 +169,7 @@ if any(name.startswith("marks") for name in wanted):
         dirt = dirt * (0.5 + 0.5 * step(-0.02, 0.5, side + (fine - 0.5) * 0.4))
         rust = np.maximum(0.16 * step(0.55, 0.8, cloud(u, v, 1.1, seed + 33)), 0.55 * step(0.2, 0.0, side - 0.12 * (fine - 0.4)) * step(0.4, 0.7, cloud(u, v, 0.6, seed + 44)))
         for p in plan["parts"]:  # rust and grease around whatever stands on the floor
-            if p.get("solid") == "box" and p["min"][2] == 0 and p["name"].startswith(("machine", "platform", "case")):
+            if p.get("solid") == "box" and p["min"][2] == 0 and p["name"].startswith(("machine", "platform", "case", "block", "locker", "lever")):
                 gap = np.maximum(np.maximum(p["min"][0] - u, u - p["max"][0]), np.maximum(p["min"][1] - v, v - p["max"][1]))
                 near = np.clip(1 - gap / (0.1 + 0.35 * fine), 0, 1)
                 dirt, rust = dirt * (1 - 0.6 * near), np.maximum(rust, 0.7 * near * step(0.35, 0.65, fine))
@@ -156,6 +180,16 @@ if any(name.startswith("marks") for name in wanted):
             a, way = np.array([rng.uniform(u.min(), u.max()), rng.uniform(v.min(), v.max())]), rng.normal(0, 0.9)
             bright.append(([tuple(a), tuple(a + rng.uniform(0.15, 1.2) * np.array([math.cos(way), math.sin(way)]))], 0.8, 0.2))
         inside = cloud(u, v, 1.4, seed + 60, 5) * 0.5 - 0.42  # damp patches, a few of them wet
+        for path in look.get("tyres", []) if name == "floor" else []:  # rubber that a heavy cart left on its way round the corners
+            a = np.array(path, float)
+            for _ in range(3):  # rounder at every step
+                a = np.vstack([a[:1], np.column_stack([a[:-1] * 0.75 + a[1:] * 0.25, a[:-1] * 0.25 + a[1:] * 0.75]).reshape(-1, 2), a[-1:]])
+            way = np.gradient(a, axis=0)
+            way /= np.linalg.norm(way, axis=1, keepdims=True)
+            for side_ in (-0.36, 0.36):
+                b = a + np.column_stack([-way[:, 1], way[:, 0]]) * side_
+                band, ribs = draw([([tuple(p) for p in b], 1, 1)], u, v, 0.17), 0.6 + 0.4 * (np.sin((u + v) * 95) > 0)
+                dirt = dirt * (1 - 0.42 * band * ribs * step(0.3, 0.75, cloud(u, v, 0.9, seed + 91, 4)))
         return dirt * (1 - 0.7 * draw(lines, u, v, 0.022)) * (1 + 0.45 * draw(bright, u, v, 0.014)), rust, edge_of(inside)
 
     def roof(name, r, u, v, seed, P):
@@ -203,4 +237,4 @@ if "light" in wanted:
             px = np.cbrt(np.clip(light[name], 0, 1))
             save("light_" + name[5:], np.vstack([np.hstack([px[:, :, 0], px[:, :, 1]]), np.hstack([px[:, :, 2], px[:, :, 3]])]), 88)
 
-print(f"RESULT PASS, {time.time() - began:.0f} s, {sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) / 1e6:.2f} MB in models/power_room_look")
+print(f"RESULT PASS, {time.time() - began:.0f} s, {sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) / 1e6:.2f} MB in models/{ROOM}_look")

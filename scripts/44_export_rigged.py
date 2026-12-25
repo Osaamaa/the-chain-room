@@ -62,14 +62,14 @@ for o in list(scene.objects):
 
 
 def drop_unused_colours(file):
-    """The exporter gives every material corner colours as soon as one uses them (the watch does). Take them off the skin: 0.2 MB."""
+    """The exporter gives every material corner colours as soon as one uses them (the watch and the gear of the guard do). Take them off the skin: 0.2 MB."""
     raw = open(file, "rb").read()
     size = struct.unpack_from("<I", raw, 12)[0]
     info, data = json.loads(raw[20:20 + size]), raw[28 + size:]
-    if not any(m["name"].startswith("watch") for m in info["materials"]):
+    if not any(m["name"].startswith(("watch", "gear")) for m in info["materials"]):
         return
     for primitive in (p for m in info["meshes"] for p in m["primitives"]):
-        if not info["materials"][primitive["material"]]["name"].startswith("watch"):
+        if not info["materials"][primitive["material"]]["name"].startswith(("watch", "gear")):
             primitive["attributes"].pop("COLOR_0", None)
     used = {a for m in info["meshes"] for p in m["primitives"] for a in (*p["attributes"].values(), p["indices"])}
     used |= {a for c in info.get("animations", []) for s in c["samplers"] for a in (s["input"], s["output"])} | {s["inverseBindMatrices"] for s in info.get("skins", [])}

@@ -1,0 +1,17 @@
+{
+ "note": "Settings of 41_free_fingers.py and 42_add_bones.py for the guard, in the 3.3 m size.",
+ "repaint_hidden": false,
+ "generated": null,
+ "finger_radius": 0.024,
+ "thumb_radius": 0.03,
+ "helmet": {
+  "neck_from": 2.6,
+  "neck_full": 2.74,
+  "from": 2.76,
+  "full": 2.9,
+  "front": -0.205,
+  "front_from": 2.77,
+  "within": 0.24,
+  "soft": 0.05
+ }
+}

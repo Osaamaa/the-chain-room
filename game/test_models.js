@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "../viewer/vendor/three/addons/loaders/GLTFLoader.js";
 import { loadModel } from "./models.js";
 
-const NAMES = ["chain_room", "hero", "haddad", "saeq", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor", "power_room_look/room"];
+const NAMES = ["chain_room", "hero", "haddad", "saeq", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor", "power_room_look/room", "guard", "guard_hall_look/room"];
 const v = Array.from({ length: 3 }, () => new THREE.Vector3());
 
 // Every corner of every triangle, starting with its lowest one, as a list of numbers. grid: how fine places are rounded

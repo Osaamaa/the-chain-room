@@ -7,6 +7,7 @@ import * as THREE from "three";
 export const HOLD = 450; // thousandths of a second: a key that was down longer and points at a face chooses it when it comes up. After a shorter press the wheel stays
 const SLOW = 0.08, OPENS = 0.42, CLOSES = 0.16; // how fast the time goes while it is open, and the seconds it takes to come out and to go back
 const WINDOW = 0.385; // the round window of a face as a share of its picture (scripts/72_cut_faces.py)
+const SMALL = 0.62; // the wheel with two monsters, as a share of the full wheel with ten (Osama: the faces were huge)
 const NEAR = 0.17, FAR = 0.66; // a mouse closer to the middle means the middle, further out it means nothing. Shares of the size of the wheel
 const LAMPS = 10; // the watch has ten, one for every monster it can hold
 const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
@@ -108,7 +109,7 @@ export class Wheel {
   // The size of everything, so that ten faces still fit next to each other
   fit() {
     const { innerWidth: w, innerHeight: h } = window, n = Math.max(2, this.count), k = 0.92 * Math.sin(Math.PI / n);
-    this.size = Math.min(0.94 * w, 0.8 * h, 560);
+    this.size = Math.min(0.94 * w, 0.8 * h, 560) * Math.min(1, SMALL + (1 - SMALL) * (n - 2) / 8);
     this.width = this.size * Math.min(0.36, k / (1 + k));
     this.radius = (this.size - this.width) / 2;
     this.hub = Math.min(0.125 * this.size, this.radius - 0.5 * this.width - 0.012 * this.size);

@@ -1,9 +1,10 @@
 """Work out the light of the power room once, so the game only has to look it up. The same way as 63_light_corridor.py.
+The hall of the guard too: add guard_hall (shapes from 76_dress_guard_hall.py). Its four lights: red lamps, pale lamps, day, night.
 
 Four lights are kept apart, each one a brightness without colour, because every generator feeds its own lamps and they turn red when it is off:
 one, two, three (the lamps of each generator, two also has the small one in the gap) and the blue capsule.
 
-Run: blender -b models/work/power_room/shapes.blend --factory-startup --python-exit-code 1 --python scripts/69_light_power_room.py -- draft|full [names of lights] [only=OBJECT,OBJECT]
+Run: blender -b models/work/power_room/shapes.blend --factory-startup --python-exit-code 1 --python scripts/69_light_power_room.py -- draft|full [guard_hall] [names of lights] [only=OBJECT,OBJECT]
 draft = small and noisy, about a minute. full = several minutes, run it in the background.
 """
 import json
@@ -18,7 +19,8 @@ import numpy as np
 from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.path.join(ROOT, "models", "work", "power_room")
+ROOM = "guard_hall" if "guard_hall" in sys.argv else "power_room"
+WORK = os.path.join(ROOT, "models", "work", ROOM)
 RAW = os.path.join(WORK, "light_raw.npz")
 args = sys.argv[sys.argv.index("--") + 1:]
 full = "full" in args
@@ -26,7 +28,7 @@ SIZE, FLAT_RAYS, CORNER_RAYS = (512, 40, 96) if full else (256, 10, 16)
 scene = bpy.context.scene
 objects = {o.name: o for o in scene.objects}
 atlas = json.load(open(os.path.join(WORK, "atlas.json")))
-plan = json.load(open(os.path.join(ROOT, "parts", "power_room.parts.json"), encoding="utf-8"))
+plan = json.load(open(os.path.join(ROOT, "parts", ROOM + ".parts.json"), encoding="utf-8"))
 lamp_at = {lamp["name"]: lamp["at"] for lamp in plan["lamps"]}
 began = time.time()
 
@@ -100,15 +102,27 @@ def bulb(name):
     return [light("POINT", (x, y, z - 0.1), 210, shadow_soft_size=0.16), light("POINT", (x, y, z - 0.42), 42, shadow_soft_size=0.05)]
 
 
-(mx, my), top = plan["capsule"]["at"], plan["capsule"]["glass"]["top"]
-gx, _, gz = lamp_at["two_gap"]
-LIGHTS = {
-    "one": bulb("one_a") + bulb("one_b"),
-    "two": bulb("two_a") + bulb("two_b") + [light("POINT", (gx + s * 0.16, plan["room"]["min"][1] + 0.16, gz - 0.07), 13, shadow_soft_size=0.04) for s in (-1, 1)],
-    "three": bulb("three_a") + bulb("three_b"),
-    "capsule": [light("AREA", (mx, my, top - 0.06), 90, (0, 0, -1), shape="DISK", size=1.2)] + [light("POINT", (mx, my, z), 22, shadow_soft_size=0.3) for z in (1.0, 1.7, 2.4)],
-}
-CHANNELS = {"p": ["one", "two", "three", "capsule"]}
+if ROOM == "guard_hall":
+    look, high = plan["look"], plan["room"]["height"]
+    (ww, wh), deep, (g0, g1) = look["windows"]["size"], look["windows"]["deep"], (look["grille"]["min"], look["grille"]["max"])
+    end = next(p for p in plan["parts"] if p["name"] == "out_end")["min"][0]
+    glow = lambda name, power: light("POINT", (*look["jars"][name][:2], look["jars"][name][2] - 0.2), power, shadow_soft_size=0.07)
+    LIGHTS = {
+        "red": [glow("red_in", 60), glow("red_middle", 60)],
+        "pale": [glow("lever", 60), glow("gate", 45)],
+        "day": [light("AREA", (end + 0.15, (g0[0] + g1[0]) / 2, (g0[1] + g1[1]) / 2), 130, (-1, 0, 0), shape="RECTANGLE", size=g1[0] - g0[0] - 0.02, size_y=g1[1] - g0[1] - 0.02)],
+        "night": [light("AREA", (*lamp_at[name][:2], high + deep - 0.02), 110, (0, 0, -1), shape="RECTANGLE", size=ww - 0.02, size_y=wh - 0.02) for name in ("roof_1", "roof_2", "roof_3", "roof_4")] + [light("AREA", (40.7, 7.9, high - 0.1), 34, (0.35, 0, -1), shape="DISK", size=1.4)],  # the last one is no window: what the painted picture shows at the entrance, so that one can read the signs
+    }
+else:
+    (mx, my), top = plan["capsule"]["at"], plan["capsule"]["glass"]["top"]
+    gx, _, gz = lamp_at["two_gap"]
+    LIGHTS = {
+        "one": bulb("one_a") + bulb("one_b"),
+        "two": bulb("two_a") + bulb("two_b") + [light("POINT", (gx + s * 0.16, plan["room"]["min"][1] + 0.16, gz - 0.07), 13, shadow_soft_size=0.04) for s in (-1, 1)],
+        "three": bulb("three_a") + bulb("three_b"),
+        "capsule": [light("AREA", (mx, my, top - 0.06), 90, (0, 0, -1), shape="DISK", size=1.2)] + [light("POINT", (mx, my, z), 22, shadow_soft_size=0.3) for z in (1.0, 1.7, 2.4)],
+    }
+CHANNELS = {"p": list(LIGHTS)}
 
 world = scene.world = bpy.data.worlds.new("dark")
 world.use_nodes = True
@@ -180,7 +194,7 @@ for name in again:
 np.savez(RAW, **raw)
 
 # ---------------------------------------------------------------- four channels
-TOPS = {"p": [2.5, 5.0, 2.5, 3.0]}  # the light that is stored as 255
+TOPS = {"p": [2.5, 2.5, 4.0, 3.0] if ROOM == "guard_hall" else [2.5, 5.0, 2.5, 3.0]}  # the light that is stored as 255
 pages, noisy = {}, {}
 for page in atlas["pages"]:
     out = np.zeros((SIZE, SIZE, 4), np.float32)

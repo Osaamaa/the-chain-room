@@ -290,6 +290,21 @@ ${end}` }));
     this.group.add(this.halos);
   }
 
+  // The passage behind the exit was closed when this was built (scripts/68). The hall of the guard begins there now: its end wall goes
+  openEnd() {
+    const x = new THREE.Vector3();
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((mesh) => {
+      const index = mesh.geometry?.index, places = mesh.geometry?.attributes.position, kept = [];
+      if (!index) return;
+      for (let i = 0; i < index.count; i += 3) {
+        const three = [0, 1, 2].map((k) => index.getX(i + k));
+        if (!three.every((p) => mesh.localToWorld(x.fromBufferAttribute(places, p)).x > 38.96)) kept.push(...three);
+      }
+      if (kept.length < index.count) mesh.geometry.setIndex(kept);
+    });
+  }
+
   // Bring everything to the graphics card in small bites, so that the game does not stop
   async warmUp(scene, camera) {
     const { renderer, maps } = this, pause = (ms = 30) => new Promise((done) => setTimeout(done, ms));

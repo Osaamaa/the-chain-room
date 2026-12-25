@@ -1,0 +1,96 @@
+{
+  "model": "guard_hall",
+  "status": "grey boxes and a grey figure, built 2026-12-25, waiting for Osama to play it. All sizes, speeds and times are guesses until then",
+  "units": "m",
+  "axes": "the same as in parts/power_room.parts.json: x left to right, y front (-) to back (+), z up. The way out of the power room ends at x 39",
+  "note": "game/guard_hall.js builds the hall and game/guard.js moves the guard straight from this file: change a number, refresh the page. node scripts/73_draw_guard_hall.mjs checks it and draws the plan",
+  "room": { "min": [39.6, 3.2], "max": [57.8, 12.6], "height": 4.4 },
+  "bodies": { "haddad": { "radius": 1.25, "height": 2.4 }, "hero": { "radius": 0.3, "height": 1.65 }, "saeq": { "radius": 0.34, "height": 1.9 } },
+  "safe": { "to_x": 38.9, "wakes": [36.8, 7.9], "note": "the guard stays in his hall: up to here nobody is seen or heard, and here the hero wakes up after the baton" },
+  "guard": {
+    "radius": 0.3, "height": 1.8,
+    "speed": { "walk": 1.35, "check": 1.8, "run": 3.2, "note": "metres a second. The hero runs 3.6, Haddad 2.9, Saeq 5" },
+    "turn": { "walk": 2.6, "run": 6, "note": "radians a second" },
+    "sees": { "far": 9, "half": 27, "near": 1.4, "seconds": [0.25, 1.2], "wonders": 0.35, "forgets": 2.2, "note": "far (metres) and half (degrees to each side) are also the light of his torch. near: here he notices somebody in front of him without light. seconds: until he is sure, right in front of him and at the far end" },
+    "hears": { "run": 4.5, "haddad": 7, "land": 5, "blow": 9, "note": "metres. Who walks softly is not heard" },
+    "chase": { "knows": 0.9, "looks": 3.4, "note": "seconds: how long he still knows the way after he lost sight, and how long he looks round at the last place" },
+    "baton": { "from": 0.6, "lift": 0.38, "hits": 0.85, "rest": 0.8, "again": 1.6, "again_haddad": 2.8, "note": "metres between the two bodies when he lifts it and when it still hits, and seconds" },
+    "down": 9, "dark": 10
+  },
+  "route": [
+    { "at": [41.2, 10.4] }, { "at": [41.2, 5.4], "looks": 1.2 }, { "at": [48.7, 5.4] }, { "at": [48.7, 10.4], "looks": 1.6 },
+    { "at": [56.2, 10.4] }, { "at": [56.2, 5.4], "looks": 1.6 }, { "at": [48.7, 5.4] }, { "at": [48.7, 10.4] }
+  ],
+  "starts_at": 7,
+  "lever_long": 0.42,
+  "lever": { "at": [56.6, 12.42, 0.95], "towards": -1 },
+  "exit": { "min": [57.85, 3.6, 0], "max": [58.05, 6.6, 2.9] },
+  "ends_at_x": 59.6,
+  "signs": [
+    { "text": "←  HAND LEVER", "at": [42.78, 7.9, 2.05], "size": [1.8, 0.34], "looks": "left" },
+    { "text": "EXIT  →", "at": [42.78, 7.9, 1.62], "size": [1.8, 0.34], "looks": "left", "colour": "#1F5A3A" },
+    { "text": "HAND LEVER  ▼", "at": [56.6, 12.58, 2.1], "size": [1.7, 0.34], "looks": "front" },
+    { "text": "EXIT", "at": [57.78, 5.1, 3.25], "size": [1.4, 0.44], "looks": "left", "colour": "#1F5A3A" }
+  ],
+  "lamps": [
+    { "name": "red_in", "at": [40.2, 11.6, 3.7], "power": 7, "channel": 0 },
+    { "name": "red_middle", "at": [48.7, 7.9, 3.9], "power": 7, "channel": 0 },
+    { "name": "lever", "at": [56.4, 11.5, 3.3], "power": 6, "channel": 1 },
+    { "name": "gate", "at": [56.9, 5.1, 3.6], "power": 5, "channel": 1 },
+    { "name": "outside", "at": [61, 5.1, 2.5], "power": 9, "channel": 2 },
+    { "name": "roof_1", "at": [43.6, 5.2, 4.25], "power": 5, "channel": 3 },
+    { "name": "roof_2", "at": [44.6, 10.6, 4.25], "power": 5, "channel": 3 },
+    { "name": "roof_3", "at": [52.6, 5.2, 4.25], "power": 5, "channel": 3 },
+    { "name": "roof_4", "at": [52, 10.6, 4.25], "power": 5, "channel": 3 }
+  ],
+  "look": {
+    "note": "the finished look (scripts 76, 69, 70, 65, 71 and game/hall_look.js), read off the two painted pictures in references/guard_hall. It lies on top of the grey boxes and moves nothing. Places on walls: [x or y, z, half width, half height]",
+    "tile": 0.15, "tile_top": 2.25,
+    "windows": { "size": [2.1, 1.25], "deep": 0.26 },
+    "jars": { "red_in": [40.2, 11.6, 4.4], "red_middle": [48.7, 7.9, 4.4], "lever": [56.6, 12.34, 3.05], "gate": [57.56, 5.1, 4.0], "note": "caged lamps: the place their glass hangs from" },
+    "grille": { "min": [4.1, 0.8], "max": [6.1, 2.5], "note": "at the end of the way out: y and z of the opening the daylight comes through" },
+    "missing_tiles": {
+      "back": [[41.6, 1.35, 0.12, 0.12], [42.3, 0.7, 0.16, 0.14], [47.9, 1.7, 0.1, 0.08], [49.4, 0.9, 0.17, 0.2], [55.2, 1.1, 0.12, 0.14], [50.0, 1.95, 0.08, 0.09]],
+      "front": [[41.8, 1.5, 0.16, 0.2], [42.6, 0.8, 0.12, 0.13], [47.7, 1.2, 0.1, 0.12], [49.7, 1.75, 0.14, 0.1], [55.4, 0.8, 0.15, 0.18], [56.5, 1.6, 0.08, 0.08]],
+      "in": [[4.4, 1.2, 0.13, 0.16], [11.2, 0.8, 0.14, 0.12]],
+      "out": [[8.2, 1.3, 0.14, 0.12], [10.7, 0.7, 0.12, 0.16]]
+    },
+    "peeling": {
+      "back": [[41.2, 2.75, 0.55, 0.3], [43.2, 3.5, 0.4, 0.35], [46.0, 2.9, 0.4, 0.25], [48.4, 3.4, 0.5, 0.4], [51.0, 2.7, 0.35, 0.2], [53.6, 3.6, 0.45, 0.35], [55.4, 2.8, 0.35, 0.25]],
+      "front": [[41.4, 3.2, 0.5, 0.55], [42.9, 2.7, 0.45, 0.25], [45.6, 3.3, 0.45, 0.35], [47.8, 2.75, 0.4, 0.22], [50.4, 3.5, 0.5, 0.4], [53.0, 2.8, 0.4, 0.25], [55.8, 3.3, 0.4, 0.5]],
+      "in": [[4.3, 3.0, 0.4, 0.35], [10.9, 3.3, 0.5, 0.4], [7.9, 3.8, 0.35, 0.2]],
+      "out": [[8.4, 3.1, 0.45, 0.35], [11.0, 2.8, 0.4, 0.25], [7.3, 3.7, 0.3, 0.25]]
+    },
+    "burns": {},
+    "tyres": [[[39.8, 8.6], [41.2, 8.2], [42.1, 6.4], [43.6, 5.7], [48.5, 5.5], [57.6, 5.0]], [[39.8, 7.2], [41.0, 7.6], [41.9, 9.6], [43.4, 10.2], [48.0, 10.3], [49.3, 9.2], [49.5, 6.8], [51.0, 5.6], [57.6, 5.3]]]
+  },
+  "colours": { "wall": "#7E8285", "floor": "#5C5E60", "block": "#6A6257", "locker": "#55626C", "metal": "#8A6248", "dark": "#3C3D40", "gate": "#8C4A3A", "lever": "#D8641E" },
+  "parts": [
+    { "name": "hall_floor", "min": [39, 2.9, -0.2], "max": [58.1, 12.9, 0], "colour": "floor", "solid": "ground" },
+    { "name": "out_floor", "min": [58.1, 3.3, -0.2], "max": [62.4, 6.9, 0], "colour": "floor", "solid": "ground" },
+    { "name": "hall_ceiling", "min": [39, 2.9, 4.4], "max": [58.1, 12.9, 4.6], "colour": "wall", "camera": true },
+    { "name": "hall_in_front", "min": [39, 2.9, 0], "max": [39.6, 6.4, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_in_back", "min": [39, 9.4, 0], "max": [39.6, 12.9, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_in_top", "min": [39, 6.4, 3], "max": [39.6, 9.4, 4.4], "colour": "wall", "camera": true },
+    { "name": "hall_front", "min": [39.6, 2.9, 0], "max": [57.8, 3.2, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_back", "min": [39.6, 12.6, 0], "max": [57.8, 12.9, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_out_front", "min": [57.8, 2.9, 0], "max": [58.1, 3.6, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_out_back", "min": [57.8, 6.6, 0], "max": [58.1, 12.9, 4.4], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "hall_out_top", "min": [57.8, 3.6, 2.9], "max": [58.1, 6.6, 4.4], "colour": "wall", "camera": true },
+    { "name": "out_front", "min": [58.1, 3.3, 0], "max": [62.4, 3.6, 3], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "out_back", "min": [58.1, 6.6, 0], "max": [62.4, 6.9, 3], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "out_top", "min": [58.1, 3.3, 3], "max": [62.4, 6.9, 3.2], "colour": "wall", "camera": true },
+    { "name": "out_end", "min": [62.1, 3.6, 0], "max": [62.4, 6.6, 3], "colour": "wall", "solid": "box", "camera": true },
+    { "name": "block_1", "min": [42.8, 6.8, 0], "max": [47.2, 9, 2.6], "colour": "block", "solid": "box", "camera": true, "hides": true },
+    { "name": "block_2", "min": [50.2, 6.8, 0], "max": [54.6, 9, 2.6], "colour": "block", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_1", "min": [43.35, 3.2, 0], "max": [44.55, 4.1, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_2", "min": [45.45, 3.2, 0], "max": [46.65, 4.1, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_3", "min": [50.75, 3.2, 0], "max": [51.95, 4.1, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_4", "min": [52.85, 3.2, 0], "max": [54.05, 4.1, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_5", "min": [43.35, 11.7, 0], "max": [44.55, 12.6, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_6", "min": [45.45, 11.7, 0], "max": [46.65, 12.6, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_7", "min": [50.75, 11.7, 0], "max": [51.95, 12.6, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "locker_8", "min": [52.85, 11.7, 0], "max": [54.05, 12.6, 2.2], "colour": "locker", "solid": "box", "camera": true, "hides": true },
+    { "name": "lever_post", "min": [56.45, 12.3, 0], "max": [56.75, 12.6, 0.95], "colour": "dark", "solid": "box" }
+  ]
+}

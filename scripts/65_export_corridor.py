@@ -1,4 +1,4 @@
-"""Write the finished look of the lab corridor as one small file: models/lab_corridor_look/corridor.glb. The power room too: add -- power_room.
+"""Write the finished look of the lab corridor as one small file: models/lab_corridor_look/corridor.glb. The other rooms too: add -- power_room or -- guard_hall.
 
 Written like the chain room (24_export_chain_room.py): places in 1/32767 of the size of a thing, light and paint in one byte each.
 COLOR_0 holds the four lights of the zone (each as a cube root of its share of the brightest one) or, for flat surfaces, the shade.
@@ -15,7 +15,7 @@ import bpy
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOM = "power_room" if "power_room" in sys.argv else "lab_corridor"
+ROOM = next((room for room in ("power_room", "guard_hall") if room in sys.argv), "lab_corridor")
 WORK = os.path.join(ROOT, "models", "work", ROOM)
 OUT = os.path.join(ROOT, "models", ROOM + "_look")
 os.makedirs(OUT, exist_ok=True)
@@ -32,7 +32,9 @@ def report(name, ok, detail):
 
 
 # What turns or flies off has its middle where the game expects it (game/corridor.js)
-if ROOM == "power_room":
+if ROOM == "guard_hall":
+    PIVOT = {"lever_hall": plan["lever"]["at"]}
+elif ROOM == "power_room":
     door, corner = plan["cover"], lambda a, b, n, count: a + (b - a) * (n + 0.5) / count
     (x0, y0, z0), (x1, y1, z1), (wide_n, tall_n) = door["min"], door["max"], door["panels"]
     PIVOT = {"lever_" + g["name"][-1]: g["lever"]["at"] for g in plan["generators"] if "lever" in g}
@@ -150,7 +152,7 @@ while len(blob) % 4:
 doc["buffers"][0]["byteLength"] = len(blob)
 text = json.dumps(doc, separators=(",", ":")).encode()
 text += b" " * (-len(text) % 4)
-target = os.path.join(OUT, "room.glb" if ROOM == "power_room" else "corridor.glb")
+target = os.path.join(OUT, "corridor.glb" if ROOM == "lab_corridor" else "room.glb")
 with open(target + ".new", "wb") as f:
     f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(blob)))
     f.write(struct.pack("<I4s", len(text), b"JSON") + text)

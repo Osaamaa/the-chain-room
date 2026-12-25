@@ -88,8 +88,9 @@ class Mover:
         at = on_floor + flat @ (pivot - start) + foot @ (ankle - pivot)
         return {"ankle": at, "foot": foot, "toe": flat @ rot("x", (0 if roll >= 0 else roll) if toe is None else toe)}
 
-    def solve(self, move, turns, feet, knees, arms=None):
+    def solve(self, move, turns, feet, knees, arms=None, legs=None):
         """turns: bone -> 3x3 from its parent. feet: side -> foot(...). knees: side -> direction the knee points to. arms: side -> (upper arm direction, forearm direction), seen from the shoulder bone.
+        legs: side -> (thigh, shin, share): how thigh and shin are turned in the room, for who kneels or lies; share 1 = just like that, 0 = the feet decide.
         Returns bone -> 3x3 from its parent."""
         rig, J, out, wish, A = self.rig, self.rig.J, {}, {}, {}
         for k in rig.names:
@@ -111,6 +112,9 @@ class Mover:
                 wish[k] = axes(knee, z) @ rig.rest[k].T
                 wish[side + "Leg"] = axes(shin, -z) @ rig.rest[side + "Leg"].T
                 wish[side + "Foot"], wish[side + "ToeBase"] = f["foot"], f["toe"]
+                if legs and side in legs and legs[side][2] > 0:
+                    for bone, R in zip((k, side + "Leg"), legs[side]):
+                        wish[bone] = np.array(Matrix(wish[bone].tolist()).to_quaternion().slerp(Matrix(R.tolist()).to_quaternion(), legs[side][2]).to_matrix())
             if arms and side in arms and k == side + "Arm":
                 up, fore = (unit(d) for d in arms[side])
                 cos = up @ fore

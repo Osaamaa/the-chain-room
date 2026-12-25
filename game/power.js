@@ -9,7 +9,6 @@ import { GreyPlace, at, block, boxOf, smooth } from "./grey.js";
 import { PowerLook } from "./power_look.js";
 
 const WHITE = [1, 0.95, 0.84], RED = [1, 0.07, 0.04], BLUE = [0.16, 0.5, 1];
-const PULL = { long: 1.3, from: 0.42, off: 0.8, back: -0.12, down: 0.95 }; // a lever: seconds, and how far it leans before and after (radians)
 const GIVE = { long: 1.9, from: 0.35, wakes: 0.8 }; // the hero holds the watch to him: seconds
 const RISES = 1.5, LOOKS = 1.1; // seconds he needs to get up, and then looks at the hero
 const DROP = 0.55; // seconds he falls out of the capsule
@@ -44,6 +43,7 @@ export class PowerRoom extends GreyPlace {
   async dressUp() {
     for (const picture of await this.pictures()) this.dress.renderer.initTexture(picture), await new Promise((done) => setTimeout(done, 30)); // the monster, nobody has seen him before
     const looks = await PowerLook.load(this, this.borrow());
+    looks.openEnd();
     await looks.warmUp(this.scene, new THREE.PerspectiveCamera());
     const { group, grey, plan, exit, tube } = this, { pieces } = looks, holder = (piece, place, ...more) => {
       const one = new THREE.Group().add(piece, ...more);
@@ -76,7 +76,7 @@ export class PowerRoom extends GreyPlace {
 
   // Right before a picture is drawn: what the water mirrors
   clear(camera) {
-    if (this.looks && this.group.visible && (this.inside || camera.position.x > 12.5)) this.looks.mirrorNow(this.scene, camera, [...this.arrows, this.bolt], this.inside ? undefined : 0.25); // seen through the door a smaller picture is enough
+    if (this.looks && this.group.visible && camera.position.x < 44 && (this.inside || camera.position.x > 12.5)) this.looks.mirrorNow(this.scene, camera, [...this.arrows, this.bolt], this.inside && camera.position.x < 38 ? undefined : 0.25); // seen through a door a smaller picture is enough
   }
 
   // ---------------------------------------------------------------- building
@@ -132,14 +132,6 @@ export class PowerRoom extends GreyPlace {
     this.blockers.push({ box: new THREE.Box3(new THREE.Vector3(x - 0.62, 0, z - 0.62), new THREE.Vector3(x + 0.62, 3.2, z + 0.62)), object: this.glass.object, corridor: true });
   }
 
-  makeLever(one) {
-    const { at: place, towards } = one.lever, foot = at(place), long = this.plan.lever_long, bar = new THREE.CylinderGeometry(0.018, 0.022, long, 10).translate(foot.x, foot.y + long / 2, foot.z), knob = new THREE.SphereGeometry(0.05, 12, 8).translate(foot.x, foot.y + long, foot.z);
-    Object.assign(one.lever, { foot, towards: -towards, mesh: this.mesh([[bar, "metal"], [knob, "lever"]], foot), pull: null }); // towards: 1 = down towards +z of the game
-    one.lever.mesh.rotation.x = one.lever.towards * PULL.back;
-    one.lever.shine = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10).translate(0, long, 0), new THREE.MeshBasicMaterial({ toneMapped: false })); // the knob shines until it is pulled
-    one.lever.mesh.add(one.lever.shine);
-  }
-
   // Yellow arrows on the floor that lead to a lever one can not see from the door. A light runs along them until it is pulled
   makeArrows() {
     const { size: s, at: places } = this.plan.arrows, shape = new THREE.Shape([[-0.5, -0.45], [0, 0], [0.5, -0.45], [0.5, -0.05], [0, 0.4], [-0.5, -0.05]].map(([x, y]) => new THREE.Vector2(x * s, y * s)));
@@ -151,12 +143,6 @@ export class PowerRoom extends GreyPlace {
       this.grey.add(arrow);
       return arrow;
     });
-  }
-
-  // Where the wrist has to be to hold the knob
-  knob({ foot, towards, mesh }, to) {
-    const { lever_long: long } = this.plan, lean = mesh.rotation.x;
-    return to.copy(foot).add(v.set(0, Math.cos(lean) * long + 0.02, Math.sin(lean) * long + 0.09 * towards));
   }
 
   makeSocket() {
@@ -277,12 +263,10 @@ void main() {
   }
 
   use() {
-    const offer = this.offer(), { player, hero } = this;
+    const offer = this.offer();
     if (!offer) return false;
     if (offer.kind === "give") return this.give(), true;
-    const { one } = offer, { lever } = one, { x, z } = lever.foot;
-    const busy = (lever.pull = player.busy = { time: 0, long: PULL.long, at: this.knob(lever, new THREE.Vector3()), aim: Math.atan2(player.position.x - x, player.position.z - z), when: PULL.off, then: () => (this.sound.play("lever"), this.shutDown(one)) });
-    hero.hands = (arm) => (arm.side === "Right" && player.busy === busy ? { at: busy.at, much: smooth(busy.time / 0.36) * (1 - smooth((busy.time - 0.95) / 0.3)) } : null);
+    this.pullLever(offer.one.lever, () => this.shutDown(offer.one));
     return true;
   }
 
@@ -323,21 +307,25 @@ void main() {
     return { piece, speed, spin: new THREE.Vector3().randomDirection().multiplyScalar(1 + 4 * near), life: 2.6 + Math.random(), rest };
   }
 
-  // Lamps that reach the bodies, for corridor.js
-  bodyLamps() {
+  // Lamps that reach the bodies, for corridor.js. own: only his own light
+  bodyLamps(own = false) {
+    if (!own && this.next?.group.visible && this.player.position.x > 38) return this.next.bodyLamps();
     const all = {};
-    for (const { name, place, channel, power } of this.lamps) all[`power_${name}`] = { place, colour: this.shine[channel].colour, much: (this.looks ? 0.95 : 1.5) * power * this.shine[channel].much };
+    if (!own) for (const { name, place, channel, power } of this.lamps) all[`power_${name}`] = { place, colour: this.shine[channel].colour, much: (this.looks ? 0.95 : 1.5) * power * this.shine[channel].much };
     // His own light comes from inside of him: for himself it hangs over his head, or it would burn his arms white
-    const own = this.player.form === "saeq";
-    all.glow = own ? { place: over.copy(this.player.position).setY(this.player.position.y + 3.4), colour: this.glow.colour, much: this.spark ? 0.35 : 1.1 } : { place: this.glow.at, colour: this.glow.colour, much: 1.2 };
+    all.glow = this.player.form === "saeq" ? { place: over.copy(this.player.position).setY(this.player.position.y + 3.4), colour: this.glow.colour, much: this.spark ? 0.35 : 1.1 } : { place: this.glow.at, colour: this.glow.colour, much: 1.2 };
     return all;
   }
 
-  // Where a spark would go from here: the nearest thing with a plug in front of him. at: a place, looks: radians
+  // Where a spark would go from here: the nearest thing with a plug in front of him, also in the hall behind (next). from: a place, looks: radians
   target(from, looks) {
-    flat.subVectors(this.socket, from).setY(0);
-    const far = flat.length();
-    return far < SPARK.far && (far < 1 || flat.divideScalar(far).dot(v.set(-Math.sin(looks), 0, -Math.cos(looks))) > 0.3) ? this.socket : null;
+    let best = null, near = SPARK.far;
+    for (const plug of [this.socket, ...(this.next?.plugs() ?? [])]) {
+      flat.subVectors(plug, from).setY(0);
+      const far = flat.length();
+      if (far < near && (far < 1 || flat.divideScalar(far).dot(v.set(-Math.sin(looks), 0, -Math.cos(looks))) > 0.3)) (best = plug), (near = far);
+    }
+    return best;
   }
 
   // ---------------------------------------------------------------- what happens here
@@ -402,6 +390,15 @@ void main() {
     this.saeq.bow = 0.85 * much;
   }
 
+  // Everything in here has happened, for /game/?guard and for tests. main.js breaks the glass
+  skip() {
+    for (const one of this.generators) this.shutDown(one);
+    this.keep();
+    Object.assign(this, { entered: true, done: true, watch: 0 });
+    this.lift(this.exit, (this.exit.goal = this.exit.high));
+    this.words.length = 0;
+  }
+
   // Everybody who stands in live water gets it. The hero flies back to a dry place, Haddad is numb for a moment, Saeq likes it
   shock(dt) {
     const { player, sound } = this;
@@ -445,6 +442,7 @@ void main() {
     const to = plug ? plug.clone() : from.clone().add(v.set(-Math.sin(player.turn), -0.1, -Math.cos(player.turn)).multiplyScalar(2.2));
     this.spark = { from, to, time: 0, next: 0, plug };
     this.sound.play("zap", 0, plug ? 1 : 0.6);
+    if (plug && plug !== this.socket) return this.next.sparked();
     if (!plug || this.exit.goal) return;
     this.exit.goal = this.exit.high;
     this.watch = 0;
@@ -546,12 +544,7 @@ void main() {
     if (this.watch > 0) (this.watch -= dt), this.lookAt(w.copy(this.middle).setY(1.5), dt);
     this.shock(dt);
 
-    for (const one of this.generators) if (one.lever?.pull) {
-      const { lever } = one;
-      lever.mesh.rotation.x = lever.towards * (PULL.back + (PULL.down - PULL.back) * smooth((lever.pull.time - PULL.from) / (PULL.off - PULL.from)));
-      this.knob(lever, lever.pull.at);
-      if (player.busy !== lever.pull) lever.pull = null;
-    }
+    for (const { lever } of this.generators) if (lever) this.moveLever(lever);
     if (exit.up < exit.goal) this.lift(exit, Math.min(exit.goal, exit.up + LIFT * dt));
     this.act(dt);
     this.drawSpark(dt);
@@ -569,7 +562,6 @@ void main() {
       this.done = true;
       this.since = 0;
       sound.play("steps");
-      this.answer("Footsteps. Somebody noticed that the lights went out… To be continued.", 9);
     } else if (this.done) this.since += dt;
     this.speak();
     this.paint();
@@ -602,10 +594,9 @@ void main() {
     this.looks?.show();
     this.eye.material.color.setRGB(0.1, 0.5, 1).multiplyScalar(this.exit.goal ? 1.6 : this.mode === "with" ? (quiet ? 0.8 : 0.5 + 0.5 * Math.sin(t * 5)) : 0.06);
 
-    // The lamp that moves about: his own light, his spark, and at the end the torches of the guards
+    // The lamp that moves about: his own light, and his spark
     const { glow, spark } = this, own = player.form === "saeq", seen = own || (!this.met && !["waiting", "drained", "dark"].includes(this.mode));
-    if (this.done) glow.at.set(38.3, 1.5 + 0.2 * Math.sin(t * 3.1), -7.9 + 0.9 * Math.sin(t * 1.7)), glow.colour.setRGB(1, 0.94, 0.8).multiplyScalar(2.6 * smooth((this.since - 0.8) / 1.6));
-    else if (spark) glow.at.copy(spark.from).lerp(spark.to, 0.6), glow.colour.setRGB(...BLUE).multiplyScalar(16 * (1 - spark.time / SPARK.long));
+    if (spark) glow.at.copy(spark.from).lerp(spark.to, 0.6), glow.colour.setRGB(...BLUE).multiplyScalar(16 * (1 - spark.time / SPARK.long));
     else if (seen) glow.at.copy(saeq.body.position).y += 1.2, glow.colour.setRGB(...BLUE).multiplyScalar(2.6 * (own ? 1 : this.power));
     else glow.colour.setRGB(0, 0, 0);
     this.charged(own ? (saeq.swinging ? 1.25 : 0.9 + 0.1 * Math.sin(t * 3)) : this.power * (quiet ? 1 : 0.88 + 0.12 * Math.sin(t * 7)) + 0.4 * water.charge.value);

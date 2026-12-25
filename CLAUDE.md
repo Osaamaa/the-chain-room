@@ -92,7 +92,7 @@ Everything is on GitHub, public: https://github.com/Osaamaa/the-chain-room (bran
 - `renders/` pictures to check
 - `downloads/` files from outside, each in its own folder, never edited. `scripts/31_inspect_creature.py` measures a creature, `scripts/32_place_creature.py` saves it to `models/` at its real height. Open one model with `/viewer/?model=NAME`.
 - `game/` the game itself (three.js). Open http://localhost:8123/game/ (same server as the viewer). When Osama is going to play, start the server by itself (`node viewer/serve.mjs` in the background): the one of the Browser pane stops as soon as the pane closes, and his links are dead (2026-12-25). It loads rooms from `models/`. Position, size and behaviour of things come from the custom properties `solid` and `role` in the room file. `game/creature.js` plays any creature with the clips `idle`, `walk` and `hit`: things break when the fist touches them, not after a fixed time, the walk plays as fast as the body moves, and the arms fold in next to walls.
-- `link/` the version behind the link, written by script 60
+- `link/` the version behind the link, written by script 60. The private test link for Osama is another artifact (slug `72d25ba8-7074-4aa0-ad97-f0eb0a30f4dd`)
 - `viewer/` three.js page to look at a model. Run `node viewer/serve.mjs`, then open http://localhost:8123/viewer/. It is only a viewer, not the game. Osama watches builds there, so every build script calls `live_view.start`, `part` after each part, `note` and `finish`.
 
 ## Model rules
@@ -250,6 +250,51 @@ The finished look of the power room (2026-12-25, from two pictures Osama painted
 - `renders/power_room/look_compared.jpg`: his pictures left, the game right. Looked at in phone size, both ways up. Not tried: a real phone.
 - `models/power_room_look/` is 1.2 MB, of which the game loads the pictures (0.3 MB) and the packed model (0.16 MB).
 
+The hall of the guard (playable since 2026-12-25, with its finished look and the real guard since the same day; Osama has not judged how it plays yet): behind the exit of the power room. `game/guard_hall.js` builds it from `parts/guard_hall.parts.json` (the same axes, from x 39), `game/guard.js` is the guard. http://localhost:8123/game/?guard starts in the passage in front of it as the hero, with both monsters in the watch. After a change of a number run `node scripts/73_draw_guard_hall.mjs`: it checks and draws `renders/guard_hall/plan.svg`.
+
+- The rules Osama took (2026-12-25): the hero sneaks past the light, the baton stuns him and he wakes up in the passage, nobody dies. Haddad knocks the guard down (9 s). Saeq feels nothing of the baton, and his spark takes the current from torch and baton (10 s).
+- The way: a round with three stops, four dark gaps between lockers, a hand lever in the far corner (only for the hero), and then the gate. The guard hears it open.
+- His torch is his eye: `beam()` in the shader and `look()` in `guard.js` use the same cone, length and shadows (`hides` in the parts file). Change one, change the other. He also hears: running, landing, blows, and Haddad always. Walking softly is silent.
+- His modes: walks, wonders (?), checks, looks, chases (!), down, dark. He runs 3.2 m/s, the hero 3.6: with 3.5 nobody got away, with 3.0 he never caught anybody.
+- The gaps have to stay dark on his whole round. The first places did not: the light came past the corner of the block from the middle way. Script 73 checks that now.
+- While the hero is knocked out the wheel stays shut, or its slow time keeps the screen dark. A blow of Haddad that is on its way is not stopped by the baton.
+- Tests in `game/test_guard.js`, a fresh page with `?guard` for each: `sneak({ seed, dt })` plays it as the hero alone, `caught()`, `knocks()`, `sparks()`, `flee()`, `hides()`, `wander(STEPS, SEED, FORM, OPEN)`.
+- Measured 2026-12-25 (without a graphics card, so no times for a picture): the hero gets through unseen from six different moments, one at 20 pictures a second, in 28 to 45 s. 12 of 12 caught wake up well, 12 of 12 blows of Haddad and 12 of 12 sparks work, 2 minutes in each gap unseen, 41,000 random pictures without a fault. The game from the first room through the hall on one page without a fault: twice, and once more in `link/` with the limits of the host. Not tried: a real phone, and nobody has listened to the new sounds.
+- The guard himself has his own part below.
+
+The finished look of the hall (2026-12-25, from two pictures Osama painted in ChatGPT: `references/guard_hall/look_1.png`, `look_2.png`, cameras in `cameras.json`; the second one was painted straight along the hall, not from our camera). It lies on top of the grey boxes of `guard_hall.js`. Its numbers are in `look` in the parts file. On Linux about 1 minute in all:
+
+1. `76_dress_guard_hall.py` (2 s): shapes, 14,692 triangles, and the letters of the signs as triangles (no PowerShell). It checks that nothing stands out of the grey boxes: the torch throws the shadows of the boxes, not of the shapes.
+2. `69_light_power_room.py -- draft guard_hall` (7 s) or `full guard_hall` (50 s): red lamps, pale lamps, day, windows in the roof. One soft light at the entrance has no lamp of its own, so that one can read the signs.
+3. `70_paint_power_room.py guard_hall` with `signs`, `marks_...`, `light`; `65_export_corridor.py -- guard_hall`; `71_pack_for_game.py guard_hall_look/room`. Without the word `guard_hall` these scripts still make the power room (checked: the same pictures to the last point).
+
+- `game/hall_look.js` draws it, `dressUp()` in `guard_hall.js` swaps it in after the look of the power room. If that fails, the grey boxes stay. `STRENGTH` = how bright the lamps are, `TORCH` = the torch, `SURFACES` = colours of walls and floor.
+- `beam()` (cone and shadows of the torch) lives in `hall_look.js` now and is used by walls, floor, air and the grey boxes.
+- The floor has no mirror picture: the four windows in it are worked out (`floorShader`), which is much lighter.
+- Corners that lie inside or behind another thing get no light and turn a whole side black: seen at the lockers and behind the signs. The plates of the signs are in the zone `h`, which throws no shadow.
+- Measured with the look on: `sneak` twice (once at 20 pictures a second), 6 `caught`, 6 `knocks`, 6 `sparks`, `hides`, `flee`, 4,000 steps of `wander`, the game from the first room to the end once here and once in `link/` with the limits of the host: no fault. 14.55 MB in `link/`, 98 files. Looked at in phone size. Not tried: a real phone; no times for a picture, there is no graphics card here.
+- `renders/guard_hall/look_compared.jpg`: his pictures left, the game right.
+
+The guard (2026-12-25, Osama: "make this guard realistic with his movement because we are going to use him in multiple places"): `models/guard.glb`, 1.80 m, 16,172 triangles with torch and baton, 52 bones, clips `idle`, `walk`, `run`, `alert`, `hit`, `fall`, `rise`. The body is from the free generator (`downloads/guard_trellis2_1/guard_raw.glb`, made by Osama from `references/guard/pose_cut.png`), the movements are recordings of real people. He stands 3.3 m tall while he is worked on. About 6 minutes in all:
+
+1. `34_clean_creature_shape.py -- models/work/guard/big.glb guard 30000` with `parts/guard.clean.json`. New there, all optional, other bodies do not have them: `fill_tight`, `solid`, `thin_off`, `calm`, `untangle` (pieces of the unfolded skin that lie on top of each other get a place of their own: a piece of the vest had painted a dark patch on his elbow).
+2. `77_paint_guard.py -- guard pose` with `parts/guard.paint.json`: paint from the picture and from the generator. Also saves how much each place shines.
+3. `39_place_joints.py -- guard`, `41_free_fingers.py -- guard`, `42_add_bones.py -- guard none` (`helmet` in `parts/guard.rig.json`: the hard helmet follows only the head).
+4. `79_equip_guard.py -- guard place`: torch and baton from `parts/guard_gear.json`, laid on the vest and into the closed fist.
+5. `78_clips_from_recordings.py -- guard OUT.png|none CLIP`, one after the other or side by side, then once `-- guard none all`, which joins them. Then 42 and all of 78 again (the skin is smoothed where the clips tear it).
+6. `50_lighten_for_game.py -- guard`, `79_equip_guard.py -- guard wear`, `44_export_rigged.py -- guard`, `71_pack_for_game.py guard`.
+
+- The recordings (`downloads/cmu_mocap/`, 24 files, 120 pictures a second, free for commercial use, `SOURCE.txt`; `scripts/recording_tools.py` reads them). They ask for this text in the credits: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." `parts/guard.clips.json` says which part of which recording becomes which clip, and why. Script 78 brings them onto his bones, closes the loops, plants the boots, keeps arms and baton out of the body and the body out of the floor, and checks all of that.
+- To use him in another room: a room gives the class `Guard` (`game/guard.js`) his numbers and his round (like `guard` and `route` in `parts/guard_hall.parts.json`), the model and a shadow, and answers his questions about walls (the list is at the top of the file, `guard_hall.js` is the example). `guard_body.js` moves the body and knows no room. Every guard gets a body of his own out of the one loaded model; two at a time were tried.
+- He is nearly black, and in a dark hall one saw only a shadow: `SEEN` in `guard_body.js` gives his cloth more light than it would have. More than 1.7 looked grey and blue.
+- His chest goes exactly where his torch points, whatever the clip does with it, because the torch is his eye. He turns softly (`steer()`): at full speed at once his knees jumped by 23 cm.
+- `moves(DT)` in `game/test_guard.js` measures every movement in the game: how deep a boot goes into the floor, the fastest bone, jerks, sliding boots.
+- Measured 2026-12-25: every clip passes its checks (`rise` may stretch the skin 1.7 times instead of 1.6, only in the deepest crouch); boots go at most 2 cm into the floor in the game; his jerks are as big as those of the hero. In the hall: `sneak` four times (one at 20 pictures a second), 12 of 12 `caught`, 10 of 10 `knocks`, 10 of 10 `sparks`, all four gaps unseen, `flee` 2 of 10 away, 14,000 random pictures and more without a fault. The game from the first room to the end in `link/` with the limits of the host: no fault, 15.28 MB, 103 files. Not tried: a real phone, and no times for a picture (no graphics card here).
+- Pictures from the game: `renders/guard/game_close.jpg`, `game_walk.jpg`, `game_hit.jpg`, `game_down.jpg`.
+- On this Linux computer run at most two or three test pages at a time (`uptime` first: other projects test here too). Five at once overloaded it and pages did not load within a minute.
+
+The guard built from his picture alone, by code (2026-12-25). **Osama said no the same day: "not real at all".** Only kept as a try: `74_build_guard.py` with `parts/guard.build.json`, `75_look_at_guard.py`, `renders/guard/built_compared.jpg`.
+
 Bones: `scripts/rig_tools.py`. Every bone bends around its own X (plus = the natural way), Y runs along the bone. In the poses file `Both` is written for the left and mirrored to the right. Clips start from the pose `stand` (arms level), not from the building pose.
 
 Clips: `scripts/motion_tools.py` turns "where hips, feet and arms go" into bone turns. Clips stay on the spot and the game moves the creature: at `walk_speed` (1.45 m/s for Haddad) the feet do not slide, so when the game moves it faster, play the walk faster by the same share. `hit` starts and ends exactly where `idle` starts, and lands at `hit_time`. Limits used: sole slides under 15 mm, seam 0 mm, hands never through the body.
@@ -266,6 +311,8 @@ Clips: `scripts/motion_tools.py` turns "where hips, feet and arms go" into bone 
 When Osama corrects something, add the correction here as a rule.
 
 - Anything new in the game is tried by playing from the first room (`freeing`, `escape`, `rescue` one after the other on the same page), not only from a shortcut like `?both` (2026-12-25: the wheel worked there and he could not find it in the real game).
-- Monsters are chosen by their faces in the wheel that comes out of the watch, not in a corner of the screen (2026-12-25).
+- People and creatures come from the generator, never from shapes built in Blender by numbers, also when it is only one picture away: the guard built that way was "not real at all" (2026-12-25).
+- Monsters are chosen by their faces in the wheel that comes out of the watch, not in a corner of the screen (2026-12-25). The faces must stay small: too big was 'huge' (`SMALL` in `game/wheel.js`, 2026-12-25).
+- A person has to move like a person: use recordings of real people (script 78), not movements made up from numbers (the guard, 2026-12-25).
 - Things that people hold in real life are held and turned, not hit (the valve, 2026-12-25).
-- Everything the player reads in the game is in English: buttons, messages, names, page title (Osama, 2026-12-24). Chat with Osama stays in Egyptian Arabic.
+- Everything the player reads in the game is in English: buttons, messages, names, page title (Osama, 2026-12-24). Chat with Osama is in English only too, never Arabic (Osama, 2026-12-24; this replaces the earlier rule of Egyptian Arabic).

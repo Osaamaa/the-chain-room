@@ -52,6 +52,7 @@ Then open http://localhost:8123/game/. To look at a single model, open http://lo
 - [three.js](https://threejs.org), MIT licence, in `viewer/vendor/three/`
 - Textures from [Poly Haven](https://polyhaven.com), CC0, listed in `downloads/polyhaven/SOURCE.txt`
 - Reference pictures from ChatGPT; first versions of the characters from TRELLIS and TRELLIS.2 on Hugging Face, then cleaned, painted and rigged with the scripts here
+- Movements of the guard from recordings of real people, listed in `downloads/cmu_mocap/SOURCE.txt`. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Written with Claude Code
 
 No licence has been chosen for this project yet.

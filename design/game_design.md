@@ -308,3 +308,83 @@ Keep from the attached grey picture, exactly: the camera, the perspective, and t
 
 No people, no creatures, no lightning in the air, no other text, no logos. Landscape 16:9.
 ```
+
+### 9. The guard: the look (2026-12-25)
+
+Osama's text. Two pictures came from it with free generators on Hugging Face (both models Apache 2.0, no account). **Osama took look 1 (2026-12-25).** Look 2 is only kept to compare:
+
+- `references/guard/look_1.webp`: FLUX.2 klein 4B, then corrected once (sleeve badge off, neck covered, white torch). Left over: faint false letters on the plate of the glove.
+- `references/guard/look_2.png`: Z-Image Turbo, not corrected. Against the text: a badge on the sleeve, skin at the neck, and the case on his leg looks like a holster.
+
+```
+Realistic character concept for a video game. An original character: do not copy any existing film, comic or game character. No logos, numbers, symbols or text anywhere.
+
+A security guard of a secret underground laboratory: an adult man, 1.80 m tall, strong but with natural human proportions, cold and threatening.
+Clothes: dark grey and black work uniform with real cloth folds, padded black vest, heavy gloves and boots, worn and slightly dirty. A closed dark helmet with a black visor that hides the whole face. A small bright torch fixed to the chest.
+In his right hand a short electric baton with a cold blue glowing tip. No gun, no blood.
+
+Look: realistic, like a modern open-world game. Not a cartoon, not anime.
+Full body from head to boots, standing, three-quarter front view.
+Plain light grey background, soft even light. No text, no logos.
+```
+
+### 10. The guard: the building pose (2026-12-25, done)
+
+The picture came back the same day: `references/guard/pose.png` (front view instead of three-quarter, five separate fingers on each hand), cut out with `30_cut_background.py -- references/guard/pose.png plain`: `pose_cut.png`. The guard built in Blender from this picture alone (scripts 74 and 75) was not real enough for Osama. Osama then ran the free generator with it himself (`downloads/guard_trellis2_1/guard_raw.glb`), and that model is the guard in the game: cleaned, painted from this picture, with bones and with recordings of real people as movements (`CLAUDE.md`, "The guard").
+
+The text was sent with `references/guard/look_1.webp`. The baton and the torch are left out here: they get built from numbers, like the watch, so they can shine and the baton can be held.
+
+```
+Keep exactly the same man: same closed helmet with the black visor, same black cloth collar over the whole neck, same padded black vest, same dark grey uniform, same belt, same gloves, same boots. Change only the pose, so he can be turned into a 3D model.
+Same three-quarter front view, standing straight, head level.
+Both arms straight and raised away from the body at 45 degrees, clear empty space between each arm and the body.
+Both hands open and empty, no baton, palms facing down, all five fingers spread and not touching each other.
+No torch on the chest, the vest is plain there. The gloves are plain, without letters or raised marks.
+Trousers and side pockets close to the body, nothing hanging loose. Legs apart with clear space between them, knees almost straight, both boots flat on the ground.
+Full body, nothing cropped, portrait 2:3. Plain light grey background, soft even light, no shadows. No text, no badge, no logo.
+```
+
+
+### 11. The hall of the guard: the finished look (2026-12-25)
+
+The hall was built in grey boxes first. The pictures from inside the game are in `references/guard_hall/`, the places of the cameras in `cameras.json`. The pictures came back the same day (`look_1.png`, `look_2.png`) and the finished look is built from them and is in the game; Osama has not judged it yet. `renders/guard_hall/look_compared.jpg` shows both. A proposal of Claude that his pictures took over: the two big blocks are closed steel transport containers (they have that size, no light gets through, and the laboratory moved its creatures in them).
+
+Picture 1 (in a new chat, with `references/guard_hall/room_1.png` and `references/power_room/look_1.webp`):
+
+```
+I'm attaching two pictures.
+Picture 1 is a plain grey view of a room in my video game. Its shapes and places are final.
+Picture 2 is the finished look of the room next to it.
+
+Paint the room of picture 1 as a finished game environment, with the same mood and realism as picture 2. It is the storage hall of the same secret underground laboratory. A guard patrols here in the dark.
+
+Keep from picture 1, exactly: the camera, the perspective, and the place, shape and size of everything: walls, ceiling, the four flat windows in the ceiling, the two big blocks in the middle, the eight blue lockers along the walls with the narrow gaps between them, the red gate and the signs. The thin grid lines are only for measuring, leave them out. Keep the floor empty: do not add boxes, pipes, doors, windows or machines, or anything that changes the shape of the room.
+
+Materials:
+- Walls: bare stained concrete with rust runs and peeling paint, dirty white tiles up to shoulder height, some cracked or missing.
+- Floor: worn grey concrete, dry, with scratches and faint old tyre marks. No puddles.
+- The two big blocks: closed steel transport containers, dark brown-grey chipped paint, ribbed sides, heavy locked doors on the short ends, rust at the corners. Closed on all sides, no light gets through.
+- Lockers: tall, wide steel lockers, chipped grey-blue paint, small air slots, dents, all doors closed. The gaps between them stay open, empty and dark.
+- Gate, far right: closed steel security gate, dark red chipped paint, thick horizontal ribs, like the gate in picture 2.
+- Ceiling: dark concrete. The four flat rectangles are windows of thick dirty milky glass in steel frames, with cold weak night light behind them.
+- Signs: metal, white letters, exactly these texts: on the front of the first container "← HAND LEVER" on orange and "EXIT →" on dark green below it, and "EXIT" on dark green above the gate. The small orange sign far away on the left wall is too small to read.
+
+Light: dark and tense. Cold weak light from the four windows, one small red emergency lamp in the middle of the ceiling, a weak warm light at the gate and in the far left corner. Deep shadows beside the containers and in the gaps between the lockers. The way through the room must stay easy to see.
+Realistic, like a modern video game. No people, no creatures, no torch beams, no other text, no logos. Landscape 16:9.
+```
+
+Picture 2 (in the same chat, with `references/guard_hall/room_2.png`):
+
+```
+Same room, same materials, same light and same realism as the picture you just made. The camera now stands at the other end, next to the red gate, and looks back to the entrance.
+Keep from the attached grey picture, exactly: the camera, the perspective, and the place, shape and size of everything. The thin grid lines are only for measuring, leave them out.
+
+- Middle: the same two closed steel containers, seen from the other end. The short end in front has heavy locked doors and no sign.
+- Along both long walls: the same grey-blue steel lockers, with the same open, empty, dark gaps between them.
+- Right, against the wall: a hand lever on a low dark steel post, a steel rod with an orange knob that shines. Above it an orange metal sign with white letters, exactly this text: HAND LEVER ▼. A weak warm lamp on the wall lights this corner.
+- Far wall: the open doorway to the dark passage we came from, with a weak red light deep inside. No door in it.
+- Ceiling: the same four windows of dirty milky glass with cold night light, and the small red emergency lamps at the far end.
+- Keep the floor empty and dry.
+
+No people, no creatures, no torch beams, no other text, no logos. Landscape 16:9.
+```

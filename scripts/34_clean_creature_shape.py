@@ -83,12 +83,8 @@ def wider(a, times):
     return a
 
 
-def fill_inside(grid, hole):
-    """Make the space behind the skin solid, even when small holes (up to 2 x hole cells wide) or an open bottom lead into it."""
-    lo, hi = grid.evalActiveVoxelBoundingBox()
-    lo = [i - 8 for i in lo]
-    d = np.empty([b - a + 9 for a, b in zip(lo, hi)], np.float32)
-    grid.copyToArray(d, ijk=lo)
+def hollow(d, lo, hole):
+    """The space behind the skin that nothing wider than 2 x hole cells leads into."""
     thick = wider(d < LIFT, hole)
     plate = round(0.06 / GRID) - lo[2]  # a lid across the open bottom
     ring = thick[:, :, plate:plate + 1].copy()
@@ -103,7 +99,35 @@ def fill_inside(grid, hole):
     for _ in range(hole + 1):
         room = wider(room, 1) & free
     room[:, :, :plate] = False
+    return room
+
+
+def fill_inside(grid, hole):
+    """Make the space behind the skin solid, even when small holes (up to 2 x hole cells wide) or an open bottom lead into it."""
+    lo, hi = grid.evalActiveVoxelBoundingBox()
+    lo = [i - 8 for i in lo]
+    d = np.empty([b - a + 9 for a, b in zip(lo, hi)], np.float32)
+    grid.copyToArray(d, ijk=lo)
+    room = hollow(d, lo, hole)
+    if "fill_tight" in plan:  # hands, neck and belt: only a hole of one cell counts there, or fingers grow together
+        close, at = hollow(d, lo, 1), [np.arange(n) * GRID + l * GRID for n, l in zip(d.shape, lo)]
+        for box in plan["fill_tight"]:
+            spans = tuple(slice(*np.searchsorted(a, (b, c))) for a, b, c in zip(at, *box))
+            room[spans] = close[spans]
     d[room] = -np.maximum(d[room], GRID)
+    for one in plan.get("solid", []):  # a round core that is solid whatever the generator left hollow
+        x, y, z = np.meshgrid(*[np.arange(n) * GRID + l * GRID for n, l in zip(d.shape, lo)], indexing="ij", sparse=True)
+        core = (((x - one["middle"][0]) / one["half"][0]) ** 2 + ((y - one["middle"][1]) / one["half"][1]) ** 2 < 1) & (z > one["z"][0]) & (z < one["z"][1])
+        d[core] = np.minimum(d[core], -GRID)
+    if "thin_off" in plan:  # thin loops (boot laces) go: they are painted, a loop of real triangles only looks torn
+        at = [np.arange(n) * GRID + l * GRID for n, l in zip(d.shape, lo)]
+        for box in plan["thin_off"]["boxes"]:
+            spans = tuple(slice(*np.searchsorted(a, (b, c))) for a, b, c in zip(at, *box))
+            solid, r = d[spans] < LIFT, plan["thin_off"]["cells"]
+            thin = solid & ~wider(~wider(~solid, r), r)
+            d[spans] = np.where(thin, 2 * LIFT, d[spans])
+        for box in plan["thin_off"].get("lumps", []):  # and whole lumps that stand out
+            d[tuple(slice(*np.searchsorted(a, (b, c))) for a, b, c in zip(at, *box))] = 2 * LIFT
     if "close_gaps" in plan:  # thin slits between locks of hair become grooves: they cost triangles and tear the unwrapping
         r = plan["close_gaps"]
         slits = ~wider(~wider(d < LIFT, r), r) & (d >= LIFT)
@@ -161,6 +185,16 @@ closed.update(calc_edges=True)
 low = bpy.data.objects.new(name, closed)
 scene.collection.objects.link(low)
 log(f"closed skin: {2 * len(q)} triangles")
+if "calm" in plan:  # take the steps of the grid out where something was cut off
+    bm = bmesh.new()
+    bm.from_mesh(closed)
+    for box in plan["calm"]["boxes"]:
+        verts = [v for v, on in zip(bm.verts, inside(np.array([v.co[:] for v in bm.verts], np.float32), box)) if on]
+        for _ in range(plan["calm"]["times"]):
+            bmesh.ops.smooth_vert(bm, verts=verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(closed)
+    bm.free()
+    p = np.array([v.co[:] for v in closed.vertices], np.float32)
 if "cut_off" in plan:  # something that grew where nothing belongs (a sixth finger): cut it off with a plane, close the hole, make it round
     bm = bmesh.new()
     bm.from_mesh(closed)
@@ -376,6 +410,33 @@ bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method=plan.get("margin_method", "SCALED"), margin=plan.get("margin", 0.004))
 bpy.ops.object.mode_set(mode="OBJECT")
 closed.uv_layers["skin"].uv.foreach_get("vector", uv.ravel())
+for bend in (0.5, 0.2, 0.2) if plan.get("untangle") else ():  # a thin fold can land on itself or on a neighbour: those triangles get pieces of their own
+    from creature_tools import overlaps
+    uv = np.empty(len(closed.loops) * 2, np.float32)
+    closed.uv_layers["skin"].uv.foreach_get("vector", uv)
+    folded, _ = overlaps(uv.reshape(-1, 3, 2), 2048)
+    log(f"{len(folded)} triangles lie on top of each other in the picture")
+    if not folded:
+        break
+    pick = np.zeros(len(closed.polygons), bool)
+    pick[folded] = True
+    closed.edges.foreach_set("select", np.zeros(len(closed.edges), bool))
+    closed.vertices.foreach_set("select", np.zeros(len(closed.vertices), bool))
+    closed.polygons.foreach_set("select", pick)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.smart_project(angle_limit=bend, island_margin=0.0, scale_to_bounds=False)
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    closed.uv_layers["skin"].uv.foreach_get("vector", uv)
+    uv = uv.reshape(-1, 2)
+    uv[np.repeat(head_faces, 3)] *= plan.get("bigger_by", 1)
+    closed.uv_layers["skin"].uv.foreach_set("vector", uv.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method=plan.get("margin_method", "SCALED"), margin=plan.get("margin", 0.004))
+    bpy.ops.object.mode_set(mode="OBJECT")
 uv = np.empty(len(closed.loops) * 2, np.float32)
 closed.uv_layers["skin"].uv.foreach_get("vector", uv)
 tri = uv.reshape(-1, 3, 2)

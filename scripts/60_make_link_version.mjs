@@ -11,8 +11,9 @@ const files = [
   ...readdirSync(join(root, "game/faces")).map((name) => `game/faces/${name}`), // for the wheel of the watch
   "parts/lab_corridor.parts.json", // the corridor and the power room are built from their numbers
   "parts/power_room.parts.json",
-  ...["", "chain_room_look/", "lab_corridor_look/", "power_room_look/"].flatMap((folder) => readdirSync(join(root, "models/play", folder)).filter((name) => /\.(json|webp)$/.test(name)).map((name) => `models/play/${folder}${name}`)), // from scripts/71
-  ...["models/chain_room_look", "models/lab_corridor_look", "models/power_room_look"].flatMap((folder) => readdirSync(join(root, folder)).filter((name) => name.endsWith(".webp")).map((name) => `${folder}/${name}`)),
+  "parts/guard_hall.parts.json",
+  ...["", "chain_room_look/", "lab_corridor_look/", "power_room_look/", "guard_hall_look/"].flatMap((folder) => readdirSync(join(root, "models/play", folder)).filter((name) => /\.(json|webp)$/.test(name)).map((name) => `models/play/${folder}${name}`)), // from scripts/71
+  ...["models/chain_room_look", "models/lab_corridor_look", "models/power_room_look", "models/guard_hall_look"].flatMap((folder) => readdirSync(join(root, folder)).filter((name) => name.endsWith(".webp")).map((name) => `${folder}/${name}`)),
   ...["addons/loaders/GLTFLoader.js", "addons/utils/BufferGeometryUtils.js", "addons/utils/SkeletonUtils.js", "build/three.core.js", "build/three.module.js"].map((name) => `viewer/vendor/three/${name}`),
 ];
 // Programs without the lines that are only notes, and without the space at the start of a line. Everything else stays letter by letter
@@ -30,7 +31,7 @@ for (const file of files) {
 cpSync(join(root, "viewer/vendor/three/LICENSE"), join(out, LICENCE));
 files.push(LICENCE);
 
-const about = "A short realistic 3D puzzle game in the browser. A boy finds a huge monster chained up in an old laboratory room, looks for the key, opens the locks, frees the monster and can then turn into it with his watch. Third person view, dark concrete and rusty iron, keyboard and mouse or touch. Escape room, monster, action adventure.";
+const about = "A realistic 3D puzzle game in the browser. A boy finds a huge monster chained up in an old laboratory, frees it, and can then turn into it with his watch. He gets through a corridor with steam and heavy gates, finds a second, electric monster in a flooded power room, and sneaks past a guard whose torch shows what he sees. Third person view, dark concrete and rusty iron, keyboard and mouse or touch.";
 let page = readFileSync(join(root, "game/index.html"), "utf8");
 for (const [old, now] of [
   ["<title>The Chain Room</title>", `<title>The Chain Room</title>\n<meta name="claude:search" content="${about}">`],

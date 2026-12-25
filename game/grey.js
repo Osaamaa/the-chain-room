@@ -1,9 +1,10 @@
 // What a place of grey boxes is made of: its numbers come from a file in parts/ (metres, z up), its light is worked out once while the page
-// loads and sits in the corners of the boxes. corridor.js and power.js build on this.
+// loads and sits in the corners of the boxes. corridor.js, power.js and guard_hall.js build on this.
 import * as THREE from "three";
 
 const CUT = 0.45; // metres: surfaces are cut into pieces of this size, because the light sits in their corners
 const BRIGHTEST = 8; // the light that is stored as 255
+const PULL = { long: 1.3, from: 0.42, off: 0.8, back: -0.12, down: 0.95 }; // a lever: seconds, and how far it leans before and after (radians)
 export const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 
@@ -36,11 +37,13 @@ void main() {
   vLooks = mat3(modelMatrix) * normal;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
-const fragmentShader = /* glsl */ `
+// more: { head, lit } what one place adds to the light of all the others, see guard_hall.js
+const fragmentShader = ({ head = "", lit = "" } = {}) => /* glsl */ `
 uniform vec3 lamps[4], haze, flashAt, flashColour, glowAt, glowColour;
 uniform vec2 wave;
 varying vec4 vLight;
 varying vec3 vTint, vWorld, vLooks;
+${head}
 void main() {
   vec3 n = normalize(vLooks);
   vec4 bright = vLight * vLight * vLight * ${BRIGHTEST.toFixed(1)};
@@ -55,6 +58,7 @@ void main() {
     float far = length(to);
     lit += glowColour / (1.0 + far * far) * (0.2 + 0.8 * max(dot(n, to / far), 0.0));
   }
+  ${lit}
   // A thin line at every metre: grey walls alone do not show how big a place is
   vec3 step1 = max(fwidth(vWorld), 1e-4), off = abs(fract(vWorld - 0.5) - 0.5) / step1 + 1e3 * step(0.5, abs(n));
   float far = distance(cameraPosition, vWorld), line = clamp(1.4 - min(off.x, min(off.y, off.z)), 0.0, 1.0) * exp(-0.12 * far);
@@ -66,7 +70,8 @@ void main() {
 
 export class GreyPlace {
   // game: { scene, dress, blockers, grounds, addSolid, say, ... }, colours: [red, green, blue] of the four lights, see "channel" in the file
-  constructor(plan, game, colours) {
+  // more: { uniforms, head, lit } for the program that draws the boxes
+  constructor(plan, game, colours, more = {}) {
     Object.assign(this, game, { plan, time: 0, told: new Set(), words: [], quiet: 0, mine: new Set() });
     this.group = new THREE.Group();
     this.group.visible = false; // until somebody can see it
@@ -76,7 +81,7 @@ export class GreyPlace {
     this.shine = colours.map((colour) => ({ colour: new THREE.Color(...colour), much: 1, seen: new THREE.Color() }));
     this.glow = { at: new THREE.Vector3(), colour: new THREE.Color(0, 0, 0) };
     const { haze, flashAt, flashColour, wave } = this.dress.shared;
-    this.material = new THREE.ShaderMaterial({ uniforms: { lamps: { value: this.shine.map(({ seen }) => seen) }, haze, flashAt, flashColour, wave, glowAt: { value: this.glow.at }, glowColour: { value: this.glow.colour } }, vertexShader, fragmentShader });
+    this.material = new THREE.ShaderMaterial({ uniforms: { lamps: { value: this.shine.map(({ seen }) => seen) }, haze, flashAt, flashColour, wave, glowAt: { value: this.glow.at }, glowColour: { value: this.glow.colour }, ...more.uniforms }, vertexShader, fragmentShader: fragmentShader(more) });
     this.lamps = plan.lamps.map((lamp) => ({ ...lamp, place: at(lamp.at) }));
     this.walls = plan.parts.filter((p) => p.shape !== "cylinder").map((p) => boxOf(p).expandByScalar(-0.01)); // what throws a shadow
     this.colour = Object.fromEntries(Object.entries(plan.colours).map(([name, colour]) => [name, new THREE.Color(colour)]));
@@ -169,6 +174,36 @@ export class GreyPlace {
     gate.up = mesh.position.y = up;
     (box.min.y = low + up), (box.max.y = low + high + up);
     (blocker.box.min.y = box.min.y - 0.18), (blocker.box.max.y = box.max.y + 0.18);
+  }
+
+  // A lever one pulls towards oneself. one: { lever: { at, towards } }, towards: -1 = he stands in front of it (smaller y), 1 = behind it
+  makeLever(one) {
+    const { at: place, towards } = one.lever, foot = at(place), long = this.plan.lever_long, bar = new THREE.CylinderGeometry(0.018, 0.022, long, 10).translate(foot.x, foot.y + long / 2, foot.z), knob = new THREE.SphereGeometry(0.05, 12, 8).translate(foot.x, foot.y + long, foot.z);
+    Object.assign(one.lever, { foot, towards: -towards, mesh: this.mesh([[bar, "metal"], [knob, "lever"]], foot), pull: null }); // towards: 1 = down towards +z of the game
+    one.lever.mesh.rotation.x = one.lever.towards * PULL.back;
+    one.lever.shine = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10).translate(0, long, 0), new THREE.MeshBasicMaterial({ toneMapped: false })); // the knob shines until it is pulled
+    one.lever.mesh.add(one.lever.shine);
+  }
+
+  // Where the wrist has to be to hold the knob
+  knob({ foot, towards, mesh }, to) {
+    const { lever_long: long } = this.plan, lean = mesh.rotation.x;
+    return to.copy(foot).add(v.set(0, Math.cos(lean) * long + 0.02, Math.sin(lean) * long + 0.09 * towards));
+  }
+
+  // His right hand takes the knob and pulls it down. then: what it does
+  pullLever(lever, then) {
+    const { player, hero } = this, { x, z } = lever.foot;
+    const busy = (lever.pull = player.busy = { time: 0, long: PULL.long, at: this.knob(lever, new THREE.Vector3()), aim: Math.atan2(player.position.x - x, player.position.z - z), when: PULL.off, then: () => (this.sound.play("lever"), then()) });
+    hero.hands = (arm) => (arm.side === "Right" && player.busy === busy ? { at: busy.at, much: smooth(busy.time / 0.36) * (1 - smooth((busy.time - 0.95) / 0.3)) } : null);
+  }
+
+  // Called for every picture: the lever goes down with his hand
+  moveLever(lever) {
+    if (!lever.pull) return;
+    lever.mesh.rotation.x = lever.towards * (PULL.back + (PULL.down - PULL.back) * smooth((lever.pull.time - PULL.from) / (PULL.off - PULL.from)));
+    this.knob(lever, lever.pull.at);
+    if (this.player.busy !== lever.pull) lever.pull = null;
   }
 
   makeSign({ text, at: place, size: [wide, high], looks, colour }) {

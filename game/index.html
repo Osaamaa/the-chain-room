@@ -58,6 +58,7 @@
   }
   body.touch #hint kbd { background: #b9652e; color: #f2efe9; font: inherit; font-size: 13px; padding: 2px 10px; border-radius: 12px; }
   body:not(.touch) #hint .tap, body.touch #hint .key { display: none; }
+  #dark { position: fixed; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; } /* the baton of the guard */
   #keys { bottom: var(--edge-y); left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; }
   kbd { font: 600 12px/1 Consolas, monospace; background: #f2efe9; color: #15171a; border-radius: 4px; padding: 2px 6px; }
   #touch { display: none; }
@@ -78,6 +79,7 @@
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The Chain Room"></canvas>
+<div id="dark"></div>
 <div id="stats" class="note">–</div>
 <div id="corner">
   <button id="sound" class="note" type="button">Sound on</button>

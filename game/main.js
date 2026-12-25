@@ -1,6 +1,6 @@
-// The chain room, the corridor behind it and the power room: walk, look, hit, transform, on a keyboard and mouse or by touch.
+// The chain room, the corridor behind it, the power room and the hall of the guard: walk, look, hit, transform, on a keyboard and mouse or by touch.
 // What bodies bump into comes from models/chain_room.glb (scripts/20_build_chain_room.py) and is never drawn.
-// What the eye sees is room_look.js (scripts/21 to 24). The corridor is corridor.js, the power room power.js (both from their numbers in parts/). The hero and the monsters come from models/play (packed by scripts/71)
+// What the eye sees is room_look.js (scripts/21 to 24). The corridor is corridor.js, the power room power.js, the hall guard_hall.js (all from their numbers in parts/). The hero and the monsters come from models/play (packed by scripts/71)
 // (scripts/44_export_rigged.py), creature.js moves their limbs.
 import * as THREE from "three";
 import { GLTFLoader } from "../viewer/vendor/three/addons/loaders/GLTFLoader.js";
@@ -9,6 +9,7 @@ import { Change } from "./change.js";
 import { Corridor } from "./corridor.js";
 import { Creature } from "./creature.js";
 import { makeGround } from "./ground.js";
+import { GuardHall } from "./guard_hall.js";
 import { RADIUS } from "./chains.js";
 import { loadModel } from "./models.js";
 import { PowerRoom } from "./power.js";
@@ -38,6 +39,7 @@ const FORMS = {
 };
 const MONSTERS = ["haddad", "saeq"]; // in the order of their keys, 1 and 2. Their faces for the wheel are in faces/ (scripts/72_cut_faces.py)
 const FIST_SIZE = 0.07;
+const AT_THE_GUARD = 0.32; // metres: somebody who runs is hard to hit, so Haddad's fist may pass him this closely
 const STEP_UP = 0.4; // the platform (33 cm) can be walked onto, a crate (80 cm) can not
 const LOOK_SPEED = { mouse: 0.0024, touch: 0.0052 };
 
@@ -75,6 +77,7 @@ let change; // the light of a transformation, and its clock
 let captive; // the puzzle: Haddad in his chains, the key and the locks
 let corridor; // the way behind the broken wall
 let power; // the room at its end
+let hall; // and behind that the hall of the guard
 
 function addSolid(object, kind, role, box = new THREE.Box3().setFromObject(object)) {
   const solid = { box, object, role, round: kind === "cylinder" };
@@ -91,7 +94,7 @@ const roomFor = (solid, form) => (solid.thin ? form.slim : form.radius);
 
 async function loadRoom() {
   const loader = new GLTFLoader();
-  const [room, boy, monster, electric, props, finished, plan, powerPlan] = await Promise.all([...["chain_room", "hero", "haddad", "saeq", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href, name === "saeq")), RoomLook.load(loader, renderer), Corridor.load(), PowerRoom.load()]);
+  const [room, boy, monster, electric, watchman, props, finished, plan, powerPlan, hallPlan] = await Promise.all([...["chain_room", "hero", "haddad", "saeq", "guard", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href, name === "saeq" || name === "guard")), RoomLook.load(loader, renderer), Corridor.load(), PowerRoom.load(), GuardHall.load()]);
   dress = finished;
   scene.add(dress.scene);
   dress.addLights(scene);
@@ -154,6 +157,7 @@ async function loadRoom() {
       showForm();
     },
   });
+  hall = power.next = new GuardHall(hallPlan, { ...shared, power, watchman, solids, pushOut, wakeHero, makeShadow, closeWheel: () => wheel.close(), form: () => FORMS[player.form], creature: me, changing: () => change.on });
 }
 
 // The gate of the corridor has fallen. Nobody sees the first room again, so it costs nothing any more
@@ -161,7 +165,7 @@ function leaveFirstRoom() {
   dress.scene.visible = false;
   captive.close();
   for (const shadow of Object.values(shadows)) shadow.visible = false;
-  for (const list of [solids, blockers]) list.splice(0, list.length, ...list.filter((one) => one.corridor || corridor.mine.has(one) || power.mine.has(one)));
+  for (const list of [solids, blockers]) list.splice(0, list.length, ...list.filter((one) => one.corridor || [corridor, power, hall].some((place) => place.mine.has(one))));
   lines.length = 0;
 }
 
@@ -193,7 +197,7 @@ const keys = new Set();
 // What the Use button would do here, and what to do next
 let hint = null, task = null;
 function showHint() {
-  const text = change.on ? "" : (captive.offer() ?? corridor.offer() ?? power.offer())?.text ?? "", next = power.task || captive.task || corridor.task;
+  const text = change.on ? "" : (captive.offer() ?? corridor.offer() ?? power.offer() ?? hall.offer())?.text ?? "", next = hall.task || power.task || captive.task || corridor.task;
   if (text !== hint) {
     hint = text;
     $("hint").dataset.hidden = String(!text);
@@ -237,6 +241,7 @@ let wheelWish = null; // { left, after, newest }: the wheel is to come out as so
 // press: the touch that opened it, so the same finger can slide on to a face
 function openWatch(press, newest = wheelWish?.newest ?? null) {
   if (wheel.on) return wheel.close();
+  if (hall.caught) return; // it is dark, and time must not slow down now
   if (change.on || player.busy || player.goes || player.thrown || power.holds) return void (wheelWish ??= { left: 2, after: 0, newest });
   wheelWish = null;
   const team = MONSTERS.filter(owns);
@@ -361,11 +366,11 @@ function findTarget(form) {
   const facing = new THREE.Vector3(-Math.sin(player.turn), 0, -Math.cos(player.turn)), looking = new THREE.Vector3(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
   const found = [];
   for (const solid of solids) {
-    if (!["crate", "breakable_by_haddad", "valve"].includes(solid.role) || solid.box.min.y > player.position.y + form.height || solid.box.max.y < player.position.y + 0.1) continue; // not what he stands on
+    if (!["crate", "breakable_by_haddad", "valve", "guard"].includes(solid.role) || solid.box.min.y > player.position.y + form.height || solid.box.max.y < player.position.y + 0.1) continue; // not what he stands on
     const near = nearestOn(solid, player.position, new THREE.Vector3()).setY(player.position.y);
     const way = near.clone().sub(player.position);
     const distance = way.length();
-    if (distance > form.reach) continue;
+    if (distance > form.reach + (solid.role === "guard" && player.form === "haddad" ? 1.2 : 0)) continue; // he runs towards him
     if (distance > form.radius * 0.5 && way.normalize().dot(facing) < 0.35 && way.dot(looking) < 0.6) continue;
     found.push({ solid, near, distance });
   }
@@ -403,9 +408,14 @@ let shake = 0;
 const shakeBy = (much) => (shake = Math.max(shake, much));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function strike(fist) {
-  const touched = solids.filter((s) => !s.thin && s.box.max.y > player.position.y + STEP_UP && (s.round ? Math.max(Math.hypot(fist.x - s.centre.x, fist.z - s.centre.z) - s.radius, fist.y - s.box.max.y) : s.box.distanceToPoint(fist)) < FIST_SIZE);
+  const touched = solids.filter((s) => !s.thin && !(s.role === "guard" && player.form === "saeq") && s.box.max.y > player.position.y + STEP_UP && (s.round ? Math.max(Math.hypot(fist.x - s.centre.x, fist.z - s.centre.z) - s.radius, fist.y - s.box.max.y) : s.box.distanceToPoint(fist)) < (s.role === "guard" && player.form === "haddad" ? AT_THE_GUARD : FIST_SIZE));
   if (!touched.length) return false;
-  const wall = touched.find((s) => s.role === "breakable_by_haddad"), crate = touched.find((s) => s.role === "crate"), own = touched.find((s) => s.role && (corridor.mine.has(s) || power.mine.has(s)));
+  if (touched.some((s) => s.role === "guard")) { // Haddad's fist goes on through him, the one of the hero comes back
+    shake = player.form === "haddad" ? 1 : 0.25;
+    if (!hall.punched(player.form)) me().recoil();
+    return true;
+  }
+  const wall = touched.find((s) => s.role === "breakable_by_haddad"), crate = touched.find((s) => s.role === "crate"), places = [corridor, power, hall], own = touched.find((s) => s.role && places.some((place) => place.mine.has(s)));
   if (player.form === "saeq") return saeq.recoil(), true; // his hand is not made for that
   shake = 1;
   if (wall && player.form === "hero") {
@@ -422,7 +432,7 @@ function strike(fist) {
   } else {
     shake = 0.4;
     me().recoil();
-    if (own) (corridor.mine.has(own) ? corridor : power).struck(own, player.form);
+    if (own) places.find((place) => place.mine.has(own)).struck(own, player.form);
   }
   return true;
 }
@@ -533,6 +543,20 @@ function moveInTheLight() {
   monster.glow.set(spot, 0.2 + 3.4 * smooth(charge * 2.2), charge ? 0.6 + 3 * charge : 0);
 }
 
+// He comes to himself somewhere else, while the screen is dark (guard_hall.js)
+function wakeHero(place, turn) {
+  wheel.close();
+  wheelWish = picked = null;
+  hero.stop();
+  hero.curl = hero.bow = 0;
+  hero.hands = null;
+  Object.assign(player, { thrown: null, busy: null, goes: null, goal: null, spin: 0, turn, aim: turn });
+  player.velocity.set(0, 0, 0);
+  player.position.copy(place);
+  Object.assign(look, { yaw: turn, pitch: -0.16 });
+  slip.set(0, 0, 0);
+}
+
 // Knocked back through the air. way: a flat direction
 function throwHero(way) {
   if (player.thrown || player.form !== "hero" || change.on) return;
@@ -631,7 +655,7 @@ function lookFrom(yaw, pitch, dt) {
 
 function use() {
   if (change.on || me().swinging || player.busy || player.goes || player.thrown || me().jump.on) return;
-  if (captive.use() || corridor.use() || power.use()) {
+  if (captive.use() || corridor.use() || power.use() || hall.use()) {
     if (player.busy) player.aim = player.busy.aim;
     return;
   }
@@ -778,6 +802,7 @@ function step(dt) {
     wish.set(0, 0, 0);
     const left = creature.hitTime - creature.hit.time; // until the fist lands
     if (player.goal && !creature.struck && left > 0.03) {
+      if (player.goal.role === "guard" && left > 0.12) player.aim = Math.atan2(player.position.x - player.goal.centre.x, player.position.z - player.goal.centre.z) + form.side; // he does not stand still
       nearestOn(player.goal, player.position, spot).sub(player.position).y = 0;
       const far = spot.length() - form.step;
       if (far > 0) wish.copy(spot).setLength(far / Math.max(0.08, left));
@@ -842,6 +867,7 @@ function step(dt) {
   if (!captive.over) captive.update(dt);
   corridor.update(dt);
   power.update(dt);
+  hall.update(dt);
   moveInTheLight();
   showHint();
 
@@ -1068,7 +1094,7 @@ try {
   showForm();
   dress.mirrorRoom(scene, Object.values(bodies));
   renderer.compile(scene, camera); // the light of the change too, so the first one does not stop the picture
-  const start = new URLSearchParams(location.search), both = start.has("both"), later = both || start.has("power"), straight = later || start.has("corridor"); // /game/?corridor starts after the puzzle: Haddad in front of the cracked wall. /game/?power: the last door is down. /game/?both: the same with both monsters in the watch
+  const start = new URLSearchParams(location.search), both = start.has("both"), caught = start.has("guard"), later = both || caught || start.has("power"), straight = later || start.has("corridor"); // /game/?corridor starts after the puzzle: Haddad in front of the cracked wall. /game/?power: the last door is down. /game/?both: the same with both monsters in the watch. /game/?guard: in the passage in front of the hall of the guard, with both monsters
   if (straight) {
     captive.skip();
     if (later) {
@@ -1083,8 +1109,15 @@ try {
       for (const one of power.generators) power.shutDown(one);
       power.taken();
     }
+    if (caught) {
+      breakUp(solids.find((s) => s.object.name === "capsule_glass"));
+      for (const { piece } of pieces.splice(0)) scene.remove(piece);
+      power.skip();
+      swapBodies(hall.wakes, "hero");
+      wakeHero(hall.wakes, -Math.PI / 2);
+    }
   }
-  window.game = { dress, player, look, input, keys, solids, grounds, lines, captive, corridor, power, pick, wheel, openWatch, followWheel, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, jump: jumpUp, transform, swapBodies, change, use, hero, haddad, saeq, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
+  window.game = { dress, player, look, input, keys, solids, grounds, lines, captive, corridor, power, hall, pick, wheel, openWatch, followWheel, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, jump: jumpUp, transform, swapBodies, change, use, hero, haddad, saeq, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
   renderer.setAnimationLoop(frame);
   if (!later) say(straight ? "This wall is cracked. Hit it." : "Something is chained up in here. Find a way to free it.", 6);
 } catch (error) {

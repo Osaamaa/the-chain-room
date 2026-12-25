@@ -235,6 +235,23 @@ export const SCENE = {
     air(context, out, start, "bandpass", [900, 1700], 4, [[0.06, 0.5], [0.6 * hard, 0.35], [0.9 * hard, 0.0001]]);
     for (let i = 0; i < 4; i++) clink(context, out, start + (0.1 + 0.2 * i) * hard, 340 + 40 * i, 0.22, 0.1);
   },
+  boot(context, out, start, loud) { // a heavy boot on concrete. loud: how near he is
+    if (loud < 0.02) return;
+    tone(context, out, start, "sine", [120, 58], [[0.004, 0.42 * loud], [0.13, 0.0001]]);
+    air(context, out, start, "lowpass", [1900, 260], 0.8, [[0.003, 0.5 * loud], [0.1, 0.0001]]);
+    clink(context, out, start + 0.05, 1250, 0.05 * loud, 0.05);
+  },
+  huh(context, out, start, loud) { // he has noticed something: a short click of his radio and two low tones
+    air(context, out, start, "bandpass", [2100, 1700], 2, [[0.004, 0.5 * loud], [0.09, 0.0001]]);
+    for (const [note, late] of [[392, 0.1], [523, 0.24]]) tone(context, out, start + late, "triangle", [note, note], [[0.01, 0.16 + 0.12 * loud], [0.16, 0.0001]]);
+  },
+  spotted(context, out, start) { // he is sure
+    for (const [note, late] of [[466, 0], [466, 0.13], [699, 0.26]]) {
+      tone(context, out, start + late, "square", [note, note], [[0.006, 0.13], [0.1, 0.0001]]);
+      tone(context, out, start + late, "sawtooth", [note / 2, note / 2], [[0.006, 0.16], [0.13, 0.0001]]);
+    }
+  },
+  swish: (context, out, start, loud) => air(context, out, start, "bandpass", [700, 2600], 1.2, [[0.05, 0.6 * loud], [0.2, 0.0001]]), // the baton hits nothing
   ding(context, out, start, hard) {
     for (const [note, late] of [[1318, 0], [1760, 0.09], [2637, 0.18]]) tone(context, out, start + late, "sine", [note, note * 0.999], [[0.004, 0.2 * hard], [0.5, 0.0001]]);
   },

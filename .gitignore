@@ -9,7 +9,7 @@ viewer/live/
 __pycache__/
 *.blend1
 
-# Big in-between files. Scripts 32 to 36 and 46 to 49 make them again from downloads/ and references/
+# Big in-between files. Scripts 32 to 36, 46 to 49, 74 and 77 make them again from downloads/ and references/
 models/work/*/place.npy
 models/work/*/facing.npy
 models/work/*/wrinkles.npy
@@ -17,6 +17,10 @@ models/work/*/shift_*.npy
 models/work/h*/*.png
 models/work/saeq/*.png
 models/work/*/big.glb
+models/work/guard/*.png
+models/work/guard/shine_shade.npy
+models/work/guard/built.blend
+models/guard_try1.glb
 models/work/chain_room/light_raw_draft.npz
 
 # Personal settings and anything secret
