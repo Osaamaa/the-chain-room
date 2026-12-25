@@ -170,7 +170,7 @@ export class RoomLook {
   }
 
   constructor(renderer, scene, light, marks, maps) {
-    Object.assign(this, { renderer, scene, maps, open: 0, opening: false, time: 0 });
+    Object.assign(this, { renderer, scene, maps, open: 0, opening: false, time: 0, lit: 1 });
     const { top, lamp_at: lamp, moon_way: moon } = scene.userData;
     this.lampAt = new THREE.Vector3(lamp[0], lamp[2], -lamp[1]);
     this.skyAt = new THREE.Vector3(-0.1, 5.4, -1.68);
@@ -318,6 +318,7 @@ if (flashColour.r > 0.0) { vec3 off = flashAt - vStands; totalEmissiveRadiance +
     this.glass.color.setRGB(9 * lit, 5 * lit, 2 * lit);
     this.halo.material.uniforms.colour.value.setRGB(lit, 0.5 * lit, 0.18 * lit);
     this.halo.quaternion.copy(camera.quaternion);
+    this.lit = lit;
     this.lampLight.intensity = 2.5 * Math.PI * lit;
     if (this.opening && this.open < 1) {
       this.open = Math.min(1, this.open + dt * 1.6);

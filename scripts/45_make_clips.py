@@ -53,8 +53,9 @@ def check(label, value, ok):
         failures.append(label)
 
 
-def on_floor(goal, pose_at, only_up):
-    """Solve a pose, then lift or lower each foot until the lowest point of its skin is on the floor. only_up[side]: a foot in the air is only stopped from going through."""
+def on_floor(goal, pose_at, only_up, lifts=None):
+    """Solve a pose, then lift or lower each foot until the lowest point of its skin is on the floor. only_up[side]: a foot in the air is only stopped from going through.
+    lifts[side]: metres its lowest point has to be above the floor."""
     fix = {s: 0.0 for s in SIDES}
     for _ in range(3):
         out = pose_at(fix)
@@ -62,20 +63,21 @@ def on_floor(goal, pose_at, only_up):
         pose = {k: [["quat", *Matrix(R.tolist()).to_quaternion()]] for k, R in out.items()} | {"move": move}
         for s in SIDES:
             low = skin.follow(pose, skin.sole[s])[:, 2].min()
-            fix[s] -= min(low, 0) if only_up[s] else low
+            fix[s] -= min(low, 0) if only_up[s] else low - (lifts or {}).get(s, 0)
     return pose_at(fix)
 
 
-def standing(move=(0, 0, 0), hips=None, turns=None, arms=None, heel_up=None):
-    """A pose with both feet where the clips start."""
+def standing(move=(0, 0, 0), hips=None, turns=None, arms=None, heel_up=None, step=None):
+    """A pose with both feet where the clips start. step[side] = (to its left, back, up, heel up): how far that foot is from there."""
+    step = {s: (step or {}).get(s, (0, 0, 0, 0)) for s in SIDES}
     move = np.array([0, -START["hips_forward"], -START["hips_down"]]) + move
     turns = {"Hips": turn(x=START["hips_lean"]) @ (np.eye(3) if hips is None else hips)} | (turns or {})
 
     def pose_at(fix):
-        feet = {s: me.foot(s, [*START["feet"][s], fix[s]], YAW[s], (heel_up or {}).get(s, 0), heel=HEEL[s]) for s in SIDES}
+        feet = {s: me.foot(s, [START["feet"][s][0] + step[s][0], START["feet"][s][1] + step[s][1], fix[s]], YAW[s], (heel_up or {}).get(s, 0) + step[s][3], heel=HEEL[s]) for s in SIDES}
         return me.solve(move, turns, feet, KNEE, arms)
 
-    return on_floor({"move": move}, pose_at, {s: False for s in SIDES}), move
+    return on_floor({"move": move}, pose_at, {s: False for s in SIDES}, {s: step[s][2] for s in SIDES}), move
 
 
 def add(bone, R):
@@ -222,7 +224,7 @@ def hit(c, t):
     turns[other + "ForeArm"] = me.base[other + "ForeArm"] @ np.array(rig.turn(other + "ForeArm", [["bend", k["other_elbow"]]]).to_matrix())
     for bone, R in FIST.items():
         turns[bone] = mix(me.base[bone], R, k["in_fist"] * (1 if bone.startswith(side) else c.get("other_fist", 0.6)))
-    out, move = standing(k["hips_move"], turn(*k["hips_turn"]), turns, {side: (k["upper_arm"], k["forearm"])}, {side: k["heel_up"]})
+    out, move = standing(k["hips_move"], turn(*k["hips_turn"]), turns, {side: (k["upper_arm"], k["forearm"])}, {side: k["heel_up"]}, {other: k["front_foot"]} if "front_foot" in k else None)
     for bone in (side + "Arm", side + "ForeArm"):
         out[bone] = mix(me.base[bone], out[bone], k["in_arm"])
     return out, move
@@ -405,10 +407,13 @@ for key in only or [k for k in MAKERS if k in C]:
     check(f"{key}: hands through the body", f"{through} crossing triangles at worst" + (f", frame {when}" if through else ""), through == 0)
     mid = np.array([skin.balance(p) for p in drawn])
     if speed == 0:
-        sole = np.vstack([drawn[0][skin.sole[s]] for s in SIDES])
-        sole = sole[sole[:, 2] < 0.015]
-        room = min(mid[:, 1].min() - sole[:, 1].min(), sole[:, 1].max() - mid[:, 1].max(), mid[:, 0].min() - sole[:, 0].min(), sole[:, 0].max() - mid[:, 0].max())
-        check(f"{key}: body weight over the feet", f"{100 * room:.0f} cm inside the edge", room > 0.03)
+        steps, rooms = "front_foot" in c.get("keys", {}), []
+        for d, m in zip(drawn, mid):
+            sole = np.vstack([(d if steps else drawn[0])[skin.sole[s]] for s in SIDES])
+            sole = sole[sole[:, 2] < 0.015]
+            rooms.append(min(m[1] - sole[:, 1].min(), sole[:, 1].max() - m[1], m[0] - sole[:, 0].min(), sole[:, 0].max() - m[0]))
+        both = [r for r, d in zip(rooms, drawn) if all(d[skin.sole[s], 2].min() < 0.004 for s in SIDES)]  # while he steps he falls forwards, and the foot catches him
+        check(f"{key}: body weight over the feet", f"{100 * min(both):.0f} cm inside the edge" + (f", {100 * min(rooms):.0f} cm while he steps" if steps else ""), min(both) > (0 if steps else 0.03))
     else:
         print(f"RESULT       {key}: middle of the body moves {100 * np.ptp(mid[:, 0]):.1f} cm sideways, {100 * np.ptp(mid[:, 2]):.1f} cm up and down; {speed} m/s, {speed * c['seconds']:.2f} m for two steps")
 

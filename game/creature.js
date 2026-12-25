@@ -3,9 +3,12 @@
 import * as THREE from "three";
 import { Glow } from "./change.js";
 import { Feet } from "./feet.js";
+import { Jump } from "./jump.js";
 
 const FREE_AFTER = 1.7; // times the moment the fist lands: from there on, walking ends a blow
-const FADE = 0.3; // seconds from the end of a blow back to standing
+const REBOUND = 0.8; // how fast a fist comes back from a wall, times the speed it came with
+const AGAIN = 1.75; // the same: from there on he can begin the next one
+const EASE = [0.3, 0.7]; // times the moment the fist lands: how long he takes from what he did into a blow, and from its end back to it
 const FIST = "mixamorigRightHandMiddle2"; // the knuckles
 const DIAL_DOWN = 0.002; // metres the dial goes in when he pushes it (parts/hero_watch.parts.json)
 const PUSHED = 0.12, LET_GO = 0.2; // seconds after the push: the fingers rest on the dial until then, and have left it by then
@@ -52,7 +55,7 @@ class Lamps {
 }
 
 export class Creature {
-  constructor({ scene: model, animations }) {
+  constructor({ scene: model, animations }, { jump } = {}) {
     this.body = new THREE.Group();
     this.glow = new Glow();
     model.rotation.y = Math.PI; // the files look towards +z, everything in the game towards -z
@@ -79,6 +82,7 @@ export class Creature {
       part.frustumCulled = false; // a blow reaches outside the box of the building pose
     });
     this.fist = model.getObjectByName(FIST);
+    [this.into, this.after] = EASE.map((share) => share * this.hitTime); // a heavy arm takes longer
     this.heart ??= model.getObjectByName("mixamorigSpine2"); // without a watch the light of a change comes from the chest
     this.arms = ["Left", "Right"].map((side) => {
       const upper = model.getObjectByName(`mixamorig${side}Arm`);
@@ -88,7 +92,7 @@ export class Creature {
     // The back bends for a low blow, and turns first when he turns: bow and look are the shares of each bone
     this.waist = Object.entries({ Spine: [1 / 3, 0.08], Spine1: [1 / 3, 0.1], Spine2: [1 / 3, 0.12], Neck: [0, 0.22], Head: [0, 0.22] }).map(([name, [bow, look]]) => ({ bone: model.getObjectByName(`mixamorig${name}`), bow, look })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
     // Knocked back: he folds up like a pocket knife. Radians for each bone, more than 0 = forwards and down
-    this.fold = Object.entries({ LeftUpLeg: -0.85, RightUpLeg: -0.65, LeftLeg: 0.6, RightLeg: 0.75, LeftArm: -0.95, RightArm: -0.8 }).map(([name, much]) => ({ bone: model.getObjectByName(`mixamorig${name}`), much })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
+    this.fold = Object.entries({ LeftUpLeg: -0.85, RightUpLeg: -0.65, LeftLeg: 0.6, RightLeg: 0.75, LeftArm: -0.95, RightArm: -0.8 }).map(([name, much]) => ({ bone: model.getObjectByName(`mixamorig${name}`), much, arm: { LeftArm: 1, RightArm: -1 }[name] ?? 0 })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
     this.curl = 0; // how much of that is seen
     this.hands = null; // (arm) => { at, much } or null: a place a wrist has to be at
     this.mixer = new THREE.AnimationMixer(model);
@@ -97,9 +101,11 @@ export class Creature {
     this.idle.play();
     this.walk.play().setEffectiveWeight(0);
     if (this.run) this.run.play().setEffectiveWeight(0);
-    this.hit.setLoop(THREE.LoopOnce).clampWhenFinished = true;
+    this.last = this.hit && this.mixer.clipAction(this.hit.getClip().clone()); // the blow before this one, while it fades away
+    for (const blow of [this.hit, this.last]) blow.setLoop(THREE.LoopOnce).clampWhenFinished = true;
     if (this.press) this.press.setLoop(THREE.LoopOnce).clampWhenFinished = true;
     this.feet = new Feet(this, model);
+    this.jump = new Jump(this, jump);
     this.walk.setEffectiveWeight(0);
     if (this.run) this.run.setEffectiveWeight(0);
     this.idle.setEffectiveWeight(1);
@@ -109,19 +115,22 @@ export class Creature {
 
   // Back to standing at once, for example after a change of form
   stop() {
-    Object.assign(this, { swinging: false, struck: false, blow: 0, stride: 0, pace: 0, hold: 0, lean: 0, bow: 0, look: 0, pressing: false, sign: 0 });
+    Object.assign(this, { swinging: false, struck: false, blow: 0, lastBlow: 0, stride: 0, pace: 0, tempo: 0, held: 0, hold: 0, lean: 0, bow: 0, look: 0, pressing: false, sign: 0 });
     this.hit.stop();
+    this.last.stop();
     if (this.press) this.press.stop(); // only a body with a watch has it
     this.lamps?.push(0);
     this.feet.release();
     this.feet.reset();
+    this.jump.stop();
   }
 
   // lean: how far the chest bends down to bring the fist to something low, in radians
   swing(lean = 0) {
-    if (this.swinging || this.blow > 0.05) return false;
+    if (this.swinging && this.hit.time < AGAIN * this.hitTime) return false;
+    [this.hit, this.last, this.lastBlow, this.blow] = [this.last, this.hit, this.blow, 0];
     this.lean = lean;
-    this.hit.reset().setEffectiveWeight(0).play();
+    this.hit.reset().setEffectiveTimeScale(1).setEffectiveWeight(0).play();
     this.swinging = true;
     this.struck = false;
     return true;
@@ -143,19 +152,21 @@ export class Creature {
     this.waits = false;
   }
 
-  // The fist met something that does not break: pull the arm back from here
+  get free() { return !this.swinging || this.hit.time >= AGAIN * this.hitTime; } // a blow is over, or nearly
+
+  // The fist met something that does not break: it bounces back the way it came
   recoil() {
-    this.hit.paused = true;
+    this.hit.timeScale = -REBOUND;
     this.swinging = false;
   }
 
   // Bend at the waist for a low blow: down while the arm goes out, up again while it comes back. bow: how far he bends during a change, radians
   bend() {
     for (const part of this.waist) part.clip.copy(part.bone.quaternion);
-    if (!this.lean && !this.bow && Math.abs(this.look) < 0.01) return;
+    if (!this.lean && !this.bow && Math.abs(this.jump.bow) < 0.002 && Math.abs(this.look) < 0.01) return;
     const t = this.hit.time / this.hitTime, down = Math.max(0, Math.min(1, (t - 0.25) / 0.6)), up = Math.max(0, Math.min(1, (t - 1.3) / 1.2));
-    const much = this.lean * smooth(down) * (1 - smooth(up)) * smooth(this.blow) + this.bow;
-    if (much < 0.002 && Math.abs(this.look) < 0.01) return;
+    const much = this.lean * smooth(down) * (1 - smooth(up)) * smooth(this.blow) + this.bow + this.jump.bow;
+    if (Math.abs(much) < 0.002 && Math.abs(this.look) < 0.01) return;
     this.body.updateMatrixWorld(true);
     axis.set(-1, 0, 0).applyQuaternion(this.body.quaternion);
     for (const { bone, bow, look } of this.waist) {
@@ -166,15 +177,20 @@ export class Creature {
     }
   }
 
-  // In the air: legs and arms fly forwards, away from what hit him
+  // Knocked back, legs and arms fly forwards, away from what hit him. In a jump the arms swing up and out
   foldUp() {
+    const { arms, out } = this.jump, swings = Math.abs(arms) + Math.abs(out) > 0.01;
     for (const part of this.fold) part.clip.copy(part.bone.quaternion);
-    if (this.curl < 0.01) return;
+    if (this.curl < 0.01 && !swings) return;
     this.body.updateMatrixWorld(true);
     axis.set(-1, 0, 0).applyQuaternion(this.body.quaternion);
-    for (const { bone, much } of this.fold) {
+    way.set(0, 0, -1).applyQuaternion(this.body.quaternion);
+    for (const { bone, much, arm } of this.fold) {
+      if (!arm && this.curl < 0.01) continue;
       bone.parent.getWorldQuaternion(above);
-      bone.quaternion.premultiply(above).premultiply(bent.setFromAxisAngle(axis, much * this.curl)).premultiply(above.invert());
+      bent.setFromAxisAngle(axis, much * this.curl - (arm ? arms : 0));
+      if (arm && swings) bent.multiply(aside.setFromAxisAngle(way, arm * out));
+      bone.quaternion.premultiply(above).premultiply(bent).premultiply(above.invert());
       bone.updateMatrixWorld(true);
     }
   }
@@ -240,23 +256,32 @@ export class Creature {
     if (this.hold > 0) return void (this.hold -= dt); // the short stop when a blow lands makes it feel heavy
     this.feet.release();
     for (const arm of this.arms) arm.upper.quaternion.copy(arm.clip), arm.fore.quaternion.copy(arm.clipFore); // the clips continue from their own arms, not from the tucked ones
-    if (this.swinging && (this.hit.time > this.hit.getClip().duration - FADE || (wantsToWalk && this.hit.time > FREE_AFTER * this.hitTime))) this.swinging = false;
-    this.blow = Math.max(0, Math.min(1, this.blow + (this.swinging ? dt / 0.07 : -dt / FADE)));
+    if (this.swinging && (this.hit.time > this.hit.getClip().duration - this.after || (wantsToWalk && this.hit.time > FREE_AFTER * this.hitTime))) this.swinging = false;
+    this.blow = Math.max(0, Math.min(1, this.blow + (this.swinging ? dt / this.into : -dt / this.after)));
     if (this.stride < 0.02) this.walk.time = 0.3 * this.walk.getClip().duration; // start with one foot flat under the body
     this.look += (Math.max(-1.2, Math.min(1.2, turn ? (turn.gaze ?? turn.aim) - this.body.rotation.y : 0)) * (this.swinging || this.pressing ? 0 : 1) - this.look) * (1 - Math.exp(-dt * 10)); // the eyes and the chest go first
     this.pace += (speed - this.pace) * (1 - Math.exp(-dt * 14));
-    this.stride += (Math.min(1, this.pace / (0.4 * this.walkSpeed)) - this.stride) * (1 - Math.exp(-dt * 10));
+    // In a sharp turn he gets slow, but his arms and legs keep the tempo of his run: no half a walk in the middle of it. Not for long, or he would run against a wall
+    const going = this.run && wantsToWalk && turn?.will ? Math.min(turn.will, this.tempo) : 0;
+    this.held = going > this.pace + 0.1 ? this.held + dt : 0;
+    this.tempo = Math.max(this.pace, this.held < 0.5 ? going : 0, this.tempo * Math.exp(-dt * 8));
+    this.stride += (Math.min(1, this.tempo / (0.4 * this.walkSpeed)) - this.stride) * (1 - Math.exp(-dt * 10));
     // Both feet land at the same share of the walk and of the run, so the two can be mixed. In between, the steps get longer little by little.
     const walk = this.walk.getClip().duration, run = this.run ? this.run.getClip().duration : 0;
-    const hurry = this.run ? smooth(Math.max(0, Math.min(1, (this.pace / this.walkSpeed - 1.2) / 0.9))) : 0;
+    const hurry = this.run ? smooth(Math.max(0, Math.min(1, (this.tempo / this.walkSpeed - 1.2) / 0.9))) : 0;
     const round = this.walkSpeed * walk * (1 - hurry) + (this.run ? this.runSpeed * run * hurry : 0);
-    const rounds = Math.max(0.35 / walk, this.pace / round); // rounds of left and right in a second
+    const rounds = Math.max(0.35 / walk, this.tempo / round, this.feet.rush); // rounds of left and right in a second
     this.walk.timeScale = rounds * walk;
     if (this.run) (this.run.timeScale = rounds * run), (this.run.time = (this.walk.time / walk) * run);
     if (this.press) this.watchIt(dt);
-    const blow = smooth(this.blow), stride = smooth(this.stride), sign = smooth(this.sign), rest = (1 - blow) * (1 - sign);
+    const { jump } = this, leaps = jump.runs && (jump.flies || jump.stage === "bend");
+    jump.pose(dt);
+    if (leaps) (this.walk.timeScale = this.run.timeScale = 0), (this.walk.time = (jump.phase % 1) * walk), (this.run.time = (jump.phase % 1) * run); // out of a run: the legs go on as far as the jump is
+    this.lastBlow = Math.max(0, this.lastBlow - dt / this.after);
+    const blow = smooth(this.blow), last = smooth(this.lastBlow) * (1 - blow), stride = smooth(this.stride), sign = smooth(this.sign), rest = (1 - blow - last) * (1 - sign);
     this.hit.setEffectiveWeight(blow);
-    if (this.press) this.press.setEffectiveWeight(sign * (1 - blow));
+    this.last.setEffectiveWeight(last);
+    if (this.press) this.press.setEffectiveWeight(sign * (1 - blow - last));
     this.walk.setEffectiveWeight(stride * rest * (1 - hurry));
     if (this.run) this.run.setEffectiveWeight(stride * rest * hurry);
     this.idle.setEffectiveWeight((1 - stride) * rest);
@@ -277,8 +302,9 @@ export class Creature {
         break;
       }
     }
-    const walking = !this.swinging && this.stride > 0.25 && (wantsToWalk || this.pace > 0.3 * this.walkSpeed);
-    if (ground) this.feet.place(dt, ground, { phase: this.walk.time / walk, hurry, rounds, walking, floor, later, ...turn });
+    const bends = jump.stage === "bend", walking = !this.swinging && this.stride > 0.25 && (wantsToWalk || this.pace > 0.3 * this.walkSpeed) && (!bends || leaps);
+    if (jump.flies) this.feet.fly(dt, jump);
+    else if (ground) this.feet.place(dt, ground, { phase: this.walk.time / walk, hurry, rounds, walking, floor, later, starts: bends || (!this.swinging && this.stride > 0.02 && this.stride < 0.97), tempo: this.tempo, sink: jump.sink, first: jump.runs ? jump.first : null, soft: jump.stage === "land" && jump.time < 0.8 ? (jump.runs ? 13 : jump.soft) : 13, ...turn });
     for (const arm of this.arms) {
       arm.clip.copy(arm.upper.quaternion), arm.clipFore.copy(arm.fore.quaternion);
       const place = this.hands?.(arm);

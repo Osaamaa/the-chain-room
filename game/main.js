@@ -1,11 +1,12 @@
-// The chain room: walk, look, hit, transform, on a keyboard and mouse or by touch.
+// The chain room and the corridor behind it: walk, look, hit, transform, on a keyboard and mouse or by touch.
 // What bodies bump into comes from models/chain_room.glb (scripts/20_build_chain_room.py) and is never drawn.
-// What the eye sees is room_look.js (scripts/21 to 24). The hero and Haddad come from models/hero.glb and models/haddad.glb
+// What the eye sees is room_look.js (scripts/21 to 24). The corridor is corridor.js (parts/lab_corridor.parts.json). The hero and Haddad come from models/hero.glb and models/haddad.glb
 // (scripts/44_export_rigged.py), creature.js moves their limbs.
 import * as THREE from "three";
 import { GLTFLoader } from "../viewer/vendor/three/addons/loaders/GLTFLoader.js";
 import { Captive } from "./captive.js";
 import { Change } from "./change.js";
+import { Corridor } from "./corridor.js";
 import { Creature } from "./creature.js";
 import { makeGround } from "./ground.js";
 import { RADIUS } from "./chains.js";
@@ -23,9 +24,11 @@ const sound = new Sound();
 // climb: metres a second over the edge of a step. edge: how far from the edge (metres, in front of it and past it) he goes that slowly.
 // brake: metres a second he can lose every second on the way there.
 // spin: radians a second he turns at most, pace: seconds for one step of the feet while he turns.
+// heavy: how much slower he turns at full speed (0 to 1). keeps: faster than this (metres a second) he goes on running while he turns.
+// slows: how fast he brakes when he turns right round. jump: see jump.js.
 const FORMS = {
-  hero: { label: "Hero", height: 1.65, ducks: 1.36, radius: 0.3, slim: 0.27, hand: 0.06, speed: 3.6, quick: 12, reach: 1.1, camera: 3, eye: 1.5, shoulder: 0.5, hide: 0.65, side: -0.11, low: true, step: 0.66, climb: 1.2, edge: [0.45, 0.45], brake: 9, spin: 8, pace: 0.15 },
-  haddad: { label: "Haddad", height: 2.4, radius: 1.25, slim: 1, hand: 0.13, speed: 1.8, quick: 7, reach: 1.9, camera: 4.4, eye: 2.2, shoulder: 0.85, hide: 0.9, side: 0.17, climb: 1.15, edge: [0.9, 0.8], brake: 4, spin: 3.2, pace: 0.27 },
+  hero: { label: "Hero", height: 1.65, ducks: 1.36, radius: 0.3, slim: 0.27, hand: 0.06, speed: 3.6, quick: 12, reach: 1.1, camera: 3, eye: 1.5, shoulder: 0.5, hide: 0.65, side: -0.11, low: true, step: 0.66, climb: 1.2, edge: [0.45, 0.45], brake: 9, spin: 9, pace: 0.15, heavy: 0.3, keeps: 0.5, slows: 8, bend: 9, jump: { high: 0.7, tuck: 0.25, bends: 0.11, pushes: 0.08, sinks: 0.14, soft: 9, rests: 0.08 } },
+  haddad: { label: "Haddad", height: 2.4, radius: 1.25, slim: 1, hand: 0.13, speed: 1.8, quick: 7, reach: 1.9, camera: 4.4, eye: 2.2, shoulder: 0.85, hide: 0.9, side: 0.17, step: 1.55, climb: 1.15, edge: [0.9, 0.8], brake: 4, spin: 3.2, pace: 0.27, jump: { high: 0.35, tuck: 0.1, bends: 0.2, pushes: 0.13, sinks: 0.2, soft: 5.5, rests: 0.35, swings: 0.7 } },
 };
 const FIST_SIZE = 0.07;
 const STEP_UP = 0.4; // the platform (33 cm) can be walked onto, a crate (80 cm) can not
@@ -63,6 +66,7 @@ const shadows = {}; // under the crates
 let dress; // the finished room
 let change; // the light of a transformation, and its clock
 let captive; // the puzzle: Haddad in his chains, the key and the locks
+let corridor; // the way behind the broken wall
 
 function addSolid(object, kind, role, box = new THREE.Box3().setFromObject(object)) {
   const solid = { box, object, role, round: kind === "cylinder" };
@@ -79,7 +83,7 @@ const roomFor = (solid, form) => (solid.thin ? form.slim : form.radius);
 
 async function loadRoom() {
   const loader = new GLTFLoader();
-  const [room, boy, monster, props, finished] = await Promise.all([...["chain_room", "hero", "haddad", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href)), RoomLook.load(loader, renderer)]);
+  const [room, boy, monster, props, finished, plan] = await Promise.all([...["chain_room", "hero", "haddad", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href)), RoomLook.load(loader, renderer), Corridor.load()]);
   dress = finished;
   scene.add(dress.scene);
   dress.addLights(scene);
@@ -105,11 +109,11 @@ async function loadRoom() {
     shadows[place.name] = shadow;
   }
 
-  hero = new Creature(boy);
-  hero.body.add(makeShadow(0.48));
+  hero = new Creature(boy, FORMS.hero);
+  hero.body.add((hero.shadow = makeShadow(0.48)));
   bodies.hero = hero.body;
-  haddad = new Creature(monster);
-  haddad.body.add(makeShadow(1.15));
+  haddad = new Creature(monster, FORMS.haddad);
+  haddad.body.add((haddad.shadow = makeShadow(1.15)));
   haddad.body.position.copy(starts.haddad);
   haddad.body.rotation.y = Math.PI; // he waits on the platform and looks at the hero
   bodies.haddad = haddad.body;
@@ -121,8 +125,18 @@ async function loadRoom() {
   Object.assign(platform, { x: centre.x, z: centre.z, y: box.max.y, radius });
   captive = new Captive({
     scene, dress, hero, haddad, player, solids, lines, platform, ground: bare, form: FORMS.haddad, shadow: shadowMaterial, sound, say,
-    groundUnder, pushOut, turnTo, drive, later, lookAt, throwHero, showForm, shake: (much) => (shake = Math.max(shake, much)), now: () => ({ player, hero, change, beast: captive.beast }),
+    groundUnder, pushOut, turnTo, drive, later, lookAt, throwHero, showForm, shake: shakeBy, now: () => ({ player, hero, change, beast: captive.beast }),
   }, props, chained, crates.map((o) => o.name));
+  corridor = new Corridor(plan, { scene, dress, player, hero, sound, calm, blockers, grounds, addSolid, say, throwHero, lookAt, shake: shakeBy, leaveFirstRoom });
+}
+
+// The gate of the corridor has fallen. Nobody sees the first room again, so it costs nothing any more
+function leaveFirstRoom() {
+  dress.scene.visible = false;
+  captive.close();
+  for (const shadow of Object.values(shadows)) shadow.visible = false;
+  for (const list of [solids, blockers]) list.splice(0, list.length, ...list.filter((one) => one.corridor || corridor.mine.has(one)));
+  lines.length = 0;
 }
 
 // ---------------------------------------------------------------- bodies
@@ -152,7 +166,7 @@ const keys = new Set();
 // What the Use button would do here, and what to do next
 let hint = null, task = null;
 function showHint() {
-  const text = change.on ? "" : captive.offer()?.text ?? "", next = captive.task;
+  const text = change.on ? "" : (captive.offer() ?? corridor.offer())?.text ?? "", next = captive.task || corridor.task;
   if (text !== hint) {
     hint = text;
     $("hint").dataset.hidden = String(!text);
@@ -208,7 +222,7 @@ function pushOut(position, form, own = null) { // own: the solid that is this bo
   }
 }
 
-const inTheWay = (solid, position, form) => solid.box.max.y > position.y + STEP_UP && solid.box.min.y < position.y + ((solid.thin && form.ducks) || form.height);
+const inTheWay = (solid, position, form) => solid.box.max.y > position.y + (form.up ?? STEP_UP) && solid.box.min.y < position.y + ((solid.thin && form.ducks) || form.height);
 function isClear(position, form) {
   return solids.every((solid) => {
     if (!inTheWay(solid, position, form)) return true;
@@ -237,12 +251,12 @@ function findRoom(from, form) {
   return null;
 }
 
-function groundUnder(position) {
+function groundUnder(position, up = STEP_UP) {
   let height = -Infinity;
   const inside = (box) => position.x >= box.min.x && position.x <= box.max.x && position.z >= box.min.z && position.z <= box.max.z;
   for (const box of grounds) if (inside(box)) height = Math.max(height, box.max.y);
   for (const solid of solids) {
-    if (solid.thin || solid.box.max.y > position.y + STEP_UP) continue; // nobody stands on a hanging chain
+    if (solid.thin || solid.box.max.y > position.y + up) continue; // nobody stands on a hanging chain
     const on = solid.round ? Math.hypot(position.x - solid.centre.x, position.z - solid.centre.z) <= solid.radius : inside(solid.box);
     if (on) height = Math.max(height, solid.box.max.y);
   }
@@ -256,31 +270,32 @@ function breakUp(solid, from = player.position) {
   if (i >= 0) blockers.splice(i, 1);
   const { name } = solid.object;
   if (shadows[name]) shadows[name].visible = false;
-  for (const bit of dress.shatter(name, from)) {
+  for (const bit of (corridor.mine.has(solid) ? corridor : dress).shatter(name, from)) {
     pieces.push(bit);
     scene.add(bit.piece);
   }
   if (solid.role === "crate") captive.crateBroke(name, solid.box.getCenter(new THREE.Vector3()));
 }
 
-// The nearest thing in front that can break. In a pile of crates the top one goes first, so none is left hanging in the air.
+// The nearest thing that can break, in front of him or in front of the camera: a body that stands still does not turn with the view,
+// but the blow goes to what the player looks at. In a pile of crates the top one goes first, so none is left hanging in the air.
 function findTarget(form) {
-  const facing = new THREE.Vector3(-Math.sin(player.turn), 0, -Math.cos(player.turn));
+  const facing = new THREE.Vector3(-Math.sin(player.turn), 0, -Math.cos(player.turn)), looking = new THREE.Vector3(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
   const found = [];
   for (const solid of solids) {
-    if (!["crate", "breakable_by_haddad"].includes(solid.role) || solid.box.min.y > player.position.y + form.height) continue;
+    if (!["crate", "breakable_by_haddad", "valve"].includes(solid.role) || solid.box.min.y > player.position.y + form.height || solid.box.max.y < player.position.y + 0.1) continue; // not what he stands on
     const near = solid.box.clampPoint(player.position, new THREE.Vector3()).setY(player.position.y);
     const way = near.clone().sub(player.position);
     const distance = way.length();
     if (distance > form.reach) continue;
-    if (distance > form.radius * 0.5 && way.normalize().dot(facing) < 0.35) continue;
+    if (distance > form.radius * 0.5 && way.normalize().dot(facing) < 0.35 && way.dot(looking) < 0.6) continue;
     found.push({ solid, near, distance });
   }
   return found.sort((a, b) => Math.round((a.distance - b.distance) * 100) || b.solid.box.max.y - a.solid.box.max.y)[0];
 }
 
 function hit() {
-  if (change.on || player.busy || player.thrown) return;
+  if (change.on || player.busy || player.thrown || me().jump.on) return;
   const form = FORMS[player.form];
   const target = findTarget(form), creature = me();
   let lean = 0;
@@ -299,25 +314,27 @@ function hit() {
 
 // Called along the path of the fist during a blow. True = it met something, and the blow has landed.
 let shake = 0;
+const shakeBy = (much) => (shake = Math.max(shake, much));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function strike(fist) {
   const touched = solids.filter((s) => !s.thin && s.box.max.y > player.position.y + STEP_UP && (s.round ? Math.max(Math.hypot(fist.x - s.centre.x, fist.z - s.centre.z) - s.radius, fist.y - s.box.max.y) : s.box.distanceToPoint(fist)) < FIST_SIZE);
   if (!touched.length) return false;
-  const wall = touched.find((s) => s.role === "breakable_by_haddad"), crate = touched.find((s) => s.role === "crate");
+  const wall = touched.find((s) => s.role === "breakable_by_haddad"), crate = touched.find((s) => s.role === "crate"), own = touched.find((s) => s.role && corridor.mine.has(s));
   shake = 1;
   if (wall && player.form === "hero") {
     shake = 0.25;
     me().recoil();
-    say(player.met ? "This wall is too strong for you. Transform into Haddad first." : "This wall is too strong for you. But not for him.");
+    say(wall.talk?.strong ?? (player.met ? "This wall is too strong for you. Transform into Haddad first." : "This wall is too strong for you. But not for him."));
   } else if (wall) {
     breakUp(wall, fist);
-    say("The wall is down! Get out through the gap.");
+    say(wall.talk?.down ?? "The wall is down! Get out through the gap.");
   } else if (crate) {
     const pile = solids.filter((s) => s.role === "crate" && s.box.min.x < crate.box.max.x && s.box.max.x > crate.box.min.x && s.box.min.z < crate.box.max.z && s.box.max.z > crate.box.min.z);
     breakUp(pile.sort((a, b) => b.box.max.y - a.box.max.y)[0], fist);
   } else {
     shake = 0.4;
     me().recoil();
+    if (own) corridor.struck(own, player.form);
   }
   return true;
 }
@@ -379,10 +396,12 @@ function swapBodies(place = placeForOther()) {
 // The change as the player sees it: he pushes the dial, the light runs over him, a flash, and the other body stands there
 let changePlace, slipping = false;
 function transform() {
-  if (me().swinging || change.on || player.busy || player.thrown) return; // finish the blow first
+  if (me().swinging || change.on || player.busy || player.thrown || me().jump.on) return; // finish the blow first
+  if (player.met && player.form === "hero" && player.position.y > STEP_UP) return say("This will not hold Haddad. Get down first.");
   if (!player.met) return say("Your watch is empty.", 2);
+  if (player.form === "haddad" && corridor.hot(player.position, 0.35)) return say("Not in the steam! Only Haddad can stand it.");
   changePlace = placeForOther();
-  if (!changePlace) return say("Not enough space to transform. Step away from the wall.");
+  if (!changePlace) return say(corridor.small(player.position) ? "This room is too small for Haddad." : "Not enough space to transform. Step away from the wall.");
   player.goal = null;
   player.aim = player.turn;
   change.start(other(), false, hero.pressTime);
@@ -440,6 +459,60 @@ function fly(dt) {
   hero.bow = 0.55 * hero.curl;
 }
 
+// ---------------------------------------------------------------- jumping
+let asked = 0; // seconds a press of the button still counts: a moment too early is right too
+const jumpUp = () => (asked = 0.2);
+function tryJump(dt) {
+  asked -= dt;
+  const creature = me(), { jump } = creature;
+  if (change.on || player.busy || player.thrown || jump.on || !creature.free) return;
+  asked = 0;
+  player.goal = null;
+  creature.swinging = false;
+  jump.from = player.position.y;
+  jump.start(Boolean(creature.run) && player.velocity.length() > 2);
+}
+
+// How high he can get before his head is at a ceiling or a lintel
+function headroom({ x, y, z }, { height, radius }) {
+  const wide = Math.min(radius, 0.5) - 0.18; // a blocker is 18 cm bigger than what it stands for
+  let top = Infinity;
+  for (const { box: { min, max } } of blockers) if (min.y + 0.18 > y + height - 0.15 && x + wide > min.x && x - wide < max.x && z + wide > min.z && z - wide < max.z) top = Math.min(top, min.y + 0.18);
+  return top - height - 0.03;
+}
+
+// He comes down beside something: away from it, before its side is in the way
+function slideOff(dt, { radius }, base) {
+  const { position } = player;
+  for (const { box, round, centre, radius: thick, thin } of solids) {
+    if (thin || box.max.y < base + STEP_UP || box.max.y > position.y + 0.35) continue;
+    const dx = position.x - (round ? centre.x : Math.max(box.min.x, Math.min(position.x, box.max.x))), dz = position.z - (round ? centre.z : Math.max(box.min.z, Math.min(position.z, box.max.z)));
+    const long = Math.hypot(dx, dz), far = long - (round ? thick : 0);
+    if (far <= 1e-6 || far >= radius) continue;
+    const much = Math.min(radius - far, 1.6 * dt) / long;
+    (position.x += dx * much), (position.z += dz * much);
+  }
+}
+const high = { floor: () => player.position.y, things: (x, z, reach) => ground.things(x, z, reach).filter((thing) => thing.top > player.position.y + 0.05) }; // what the feet meet on top of a crate
+// A gap too narrow for him, like the one between a desk and a wall, does not swallow him: he stays on the edge of what is next to it
+const below = new THREE.Vector3();
+function footing(position, form, up) {
+  const under = groundUnder(position, up);
+  if (position.y - under <= STEP_UP) return under;
+  let edge = under;
+  for (const { box, round, centre, radius, thin } of solids) {
+    if (thin || box.max.y <= edge + STEP_UP || box.max.y > position.y + up) continue;
+    const far = round ? Math.hypot(position.x - centre.x, position.z - centre.z) - radius : Math.hypot(Math.max(box.min.x - position.x, 0, position.x - box.max.x), Math.max(box.min.z - position.z, 0, position.z - box.max.z));
+    if (far < form.radius) edge = box.max.y;
+  }
+  if (edge === under) return under;
+  below.copy(position).y = under;
+  for (let i = 0; i < 3; i++) pushOut(below, form);
+  return isClear(below, form) ? under : edge;
+}
+
+let lowered = 0; // metres: the camera does not go up and down with all of a jump
+
 // The camera turns to something that must not be missed. The player can still look away
 function lookAt(at, dt) {
   const k = 1 - Math.exp(-dt * 3);
@@ -448,8 +521,8 @@ function lookAt(at, dt) {
 }
 
 function use() {
-  if (change.on || me().swinging || player.busy || player.thrown) return;
-  if (captive.use()) {
+  if (change.on || me().swinging || player.busy || player.thrown || me().jump.on) return;
+  if (captive.use() || corridor.use()) {
     if (player.busy) player.aim = player.busy.aim;
     return;
   }
@@ -462,6 +535,8 @@ function use() {
 const wish = new THREE.Vector3(), wanted = new THREE.Vector3(), eye = new THREE.Vector3(), back = new THREE.Vector3(), ray = new THREE.Ray(), spot = new THREE.Vector3();
 const slip = new THREE.Vector3(), lastEye = new THREE.Vector3(), middleOf = new THREE.Vector3();
 let zoom = FORMS.hero.camera, wishFar = zoom; // metres from the eye to the camera: as it is, and as it would be without walls
+const ELBOW = 0.25; // metres the eye keeps from a wall beside it. Any closer, and the camera has no way back from there
+let share = 1; // how much of the way to his right shoulder the camera takes: in a narrow place it looks over his head
 const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t), wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 function freeWay(from, direction, far) {
@@ -509,9 +584,11 @@ function mindTheStep(wish, { x, z }, form) {
 // Turn towards a direction, slowly at first and at the end, and only as far as his legs allow. Returns what is left of the way
 function turnTo(who, target, dt, most, legs = null) {
   let left = wrap(target - who.turn);
-  if (Math.abs(left) > 2.4 && left * who.spin < 0) left += 2 * Math.PI * Math.sign(who.spin); // straight behind him: go on the way he began
+  const side = who.round || who.spin;
+  if (Math.abs(left) > 2.4 && left * side < 0) left += 2 * Math.PI * Math.sign(side); // straight behind him: go on the way he began
+  const change = (most * dt) / 0.12;
   if (legs) most = Math.min(most, legs.room(Math.sign(left)) * 10);
-  const wants = Math.max(-most, Math.min(most, left * 8)), change = (most * dt) / 0.12;
+  const wants = Math.max(-most, Math.min(most, left * 8));
   who.spin += Math.max(-change, Math.min(change, wants - who.spin));
   if (Math.abs(who.spin * dt) >= Math.abs(left) && who.spin * left >= 0) (who.turn += left), (who.spin = 0), (left = 0);
   else (who.turn += who.spin * dt), (left -= who.spin * dt);
@@ -522,33 +599,45 @@ function turnTo(who, target, dt, most, legs = null) {
 const course = new THREE.Vector3();
 function drive(who, push, dt, form) {
   course.copy(push);
-  let left = 0;
+  let left = 0, { quick } = form;
   if (push.lengthSq() > (0.1 * form.speed) ** 2) {
     mindTheStep(course, who.position, form);
-    const fast = course.length();
-    left = turnTo(who, Math.atan2(-course.x, -course.z), dt, form.spin * (1 - 0.6 * Math.min(1, who.velocity.length() / form.speed)), who.legs); // the faster he goes, the wider the turn
+    const fast = course.length(), now = who.velocity.length(), to = Math.atan2(-course.x, -course.z);
+    if (Math.abs(wrap(to - who.turn)) < 2.4) who.round = 0;
+    else if (form.slows && who.legs) who.round ||= who.legs.side(); // right round: the way that suits his feet
+    left = turnTo(who, to, dt, form.spin * (1 - (form.heavy ?? 0.6) * Math.min(1, now / form.speed)), who.legs); // the faster he goes, the wider the turn
     if (Math.abs(left) > 0.03) {
-      course.set(-Math.sin(who.turn), 0, -Math.cos(who.turn)).multiplyScalar(fast * Math.max(0, Math.min(1, (Math.cos(left) - 0.15) / 0.65)));
+      const off = Math.abs(left), share = form.slows ? (off < 1.2 ? 1 - 0.35 * (off / 1.2) ** 2 : 0.65 * (1.75 - off) / 0.55) : (Math.cos(left) - 0.15) / 0.65;
+      course.set(-Math.sin(who.turn), 0, -Math.cos(who.turn)).multiplyScalar(fast * Math.max(0, Math.min(1, share)));
       if (course.lengthSq() > 0.01) mindTheStep(course, who.position, form);
+      if (form.slows && off > 1.75) quick = form.slows;
     }
+    if (form.bend && Math.abs(who.spin) > 1) course.setLength(Math.min(course.length(), form.bend / Math.abs(who.spin))); // nobody runs round a coin at full speed
   } else who.spin *= Math.exp(-dt * 25), (who.turn += who.spin * dt);
-  who.velocity.lerp(course, 1 - Math.exp(-dt * form.quick));
+  who.velocity.lerp(course, 1 - Math.exp(-dt * quick));
   return left;
 }
 
 // Where he will be in a moment if he keeps going, so that a foot in the air knows where to land
-const soon = { legs: null, position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0 };
+const soon = { legs: null, position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0, round: 0 };
+const veer = { last: 0, rate: 0, on: false }, bends = new THREE.Vector3(), upwards = new THREE.Vector3(0, 1, 0); // how fast the way he wants to go turns round by itself, radians a second: with the mouse, or with a thumb that circles
+function watchTheWay(dt) {
+  const goes = wanted.lengthSq() > 0.01, to = Math.atan2(-wanted.x, -wanted.z), by = goes && veer.on && dt ? wrap(to - veer.last) : 0;
+  veer.rate += ((Math.abs(by) < 0.4 && dt ? Math.max(-5, Math.min(5, by / dt)) : 0) - veer.rate) * (1 - Math.exp(-dt * 12)); // another key is a new way, not a bend
+  Object.assign(veer, { last: to, on: goes });
+}
 function later(seconds, who = player, push = wanted, form = FORMS[player.form], own = null) {
   const parts = Math.max(1, Math.ceil(seconds / 0.05)), dt = seconds / parts;
   soon.position.copy(who.position);
   soon.velocity.copy(who.velocity);
-  (soon.turn = who.turn), (soon.spin = who.spin);
+  Object.assign(soon, { turn: who.turn, spin: who.spin, round: who.round });
   for (let i = 0; i < parts; i++) {
-    drive(soon, push, dt, form);
+    drive(soon, who === player && Math.abs(veer.rate) > 0.2 ? bends.copy(push).applyAxisAngle(upwards, veer.rate * dt * (i + 1)) : push, dt, form);
     soon.position.addScaledVector(soon.velocity, dt);
     pushOut(soon.position, form, own);
   }
-  return { x: soon.position.x, z: soon.position.z, yaw: soon.turn };
+  const { x: vx, z: vz } = soon.velocity, fast = Math.hypot(vx, vz);
+  return { x: soon.position.x, z: soon.position.z, yaw: soon.turn, vx, vz, stop: form.slows && fast > 0.6 && vx * course.x + vz * course.z < 0.1 * fast * fast ? fast / form.slows : 0 }; // stop: metres until he stands, if he brakes
 }
 
 function step(dt) {
@@ -570,7 +659,8 @@ function step(dt) {
   if (player.form === "hero" && (keys.has("ShiftLeft") || keys.has("ShiftRight"))) (x *= hero.walkSpeed / form.speed), (y *= hero.walkSpeed / form.speed); // a light push on the touch stick does the same
   const s = Math.sin(look.yaw), c = Math.cos(look.yaw);
   wish.set(x * c - y * s, 0, -x * s - y * c).multiplyScalar(form.speed);
-  const creature = me(), rooted = creature.swinging || change.on || busy || player.thrown; // both feet stay planted during a blow and a change
+  if (asked > 0) tryJump(dt);
+  const creature = me(), { jump } = creature, hops = jump.on && !jump.runs, rooted = creature.swinging || change.on || busy || player.thrown; // both feet stay planted during a blow and a change
   if (rooted) {
     wish.set(0, 0, 0);
     const left = creature.hitTime - creature.hit.time; // until the fist lands
@@ -585,30 +675,48 @@ function step(dt) {
     }
   }
   wanted.copy(wish);
+  watchTheWay(dt);
   let left = 0; // of a turn, radians
   if (rooted) {
     left = turnTo(player, player.aim, dt, form.spin * 2);
     if (flies) player.velocity.copy(player.thrown.way).multiplyScalar(3.9);
     else player.velocity.lerp(wish, 1 - Math.exp(-dt * form.quick * 2));
+  } else if (jump.flies) { // in the air he can only steer a little
+    if (much > 0.1) left = turnTo(player, Math.atan2(-wish.x, -wish.z), dt, form.spin * 0.35);
+    player.velocity.lerp(wish, 1 - Math.exp(-dt * (much > 0.1 ? 1.5 : 0.3)));
+  } else if (hops) { // with both feet on the floor he pushes himself off, forwards if he wants to go somewhere, or he has just landed
+    if (much > 0.1 && jump.stage === "bend") left = turnTo(player, Math.atan2(-wish.x, -wish.z), dt, form.spin);
+    player.velocity.lerp(spot.copy(wish).multiplyScalar(jump.stage === "land" ? 0 : jump.time < jump.down ? 0.25 : 0.85), 1 - Math.exp(-dt * (jump.stage === "land" ? 12 : 20)));
   } else if (captive.mode === "tearing" && much < 0.1) { // he watches it
     left = turnTo(player, Math.atan2(player.position.x - captive.beast.position.x, player.position.z - captive.beast.position.z), dt, form.spin * 0.5, player.legs);
     player.velocity.lerp(wish, 1 - Math.exp(-dt * form.quick));
   } else left = drive(player, wish, dt, form);
   const { x: fromX, z: fromZ } = player.position;
   player.position.addScaledVector(player.velocity, dt);
-  pushOut(player.position, form);
-  pushOut(player.position, form); // a second time for corners
+  const base = jump.base ?? 0, fits = jump.flies ? { ...form, up: Math.max(base + STEP_UP - player.position.y, form.jump.tuck) } : form; // up: how high things can be that he gets his feet over
+  if (jump.flies && jump.up < 0) slideOff(dt, form, base);
+  pushOut(player.position, fits);
+  pushOut(player.position, fits); // a second time for corners
   if (hero.pressing && player.form === "hero") pushOut(player.position, { ...form, radius: form.radius + 0.16 * smooth(change.time / 0.15) }); // his elbows need a little more room
-  if (!isClear(player.position, form)) (player.position.x = fromX), (player.position.z = fromZ); // a gap that is too narrow: stay where you were
+  if (!isClear(player.position, fits)) (player.position.x = fromX), (player.position.z = fromZ); // a gap that is too narrow: stay where you were
 
-  player.position.y = groundUnder(player.position); // the body itself follows its feet (feet.js)
+  const under = (jump.base = footing(player.position, form, fits.up ?? STEP_UP)), flew = jump.flies, deep = player.position.y - under;
+  if (player.thrown) player.position.y = under; // the body itself follows its feet (feet.js)
+  else if (!flew && deep > STEP_UP) (jump.from = player.position.y), jump.fall(Boolean(creature.run) && player.velocity.length() > 2, Math.sqrt(deep / 4.9)); // over the edge of a crate
+  else player.position.y = jump.move(dt, player.position.y, under, flew ? headroom(player.position, form) : Infinity);
+  if (flew && !jump.flies) {
+    sound.play("land", 0, player.form === "haddad" ? 1 : 0.3);
+    if (player.form === "haddad") shake = 1;
+  }
 
   const { body } = creature;
   body.position.copy(player.position);
   if (flies) body.position.y = Math.max(player.position.y, player.thrown.y);
   body.rotation.y = player.turn;
-  creature.update(dt, dt && !player.thrown ? Math.hypot(player.position.x - fromX, player.position.z - fromZ) / dt : 0, much > 0.1 && !rooted, strike, wayOut, flies ? null : ground, player.position.y, later, { aim: player.turn + left, spin: player.spin, pace: form.pace });
-  captive.update(dt);
+  creature.update(dt, dt && !player.thrown && !hops ? Math.hypot(player.position.x - fromX, player.position.z - fromZ) / dt : 0, (much > 0.1 && !rooted && !hops) || (jump.flies && jump.runs), strike, wayOut, flies || jump.flies ? null : player.position.y > STEP_UP ? high : ground, player.position.y, later, { aim: player.turn + left, spin: player.spin, pace: form.pace, keeps: form.keeps, will: wanted.length() });
+  creature.shadow.position.y = 0.012 + under - body.position.y; // it stays on the floor
+  if (!captive.over) captive.update(dt);
+  corridor.update(dt);
   moveInTheLight();
   showHint();
 
@@ -622,10 +730,10 @@ function step(dt) {
     if (p.life < 0.4) p.piece.scale.setScalar(Math.max(0.01, p.life / 0.4));
     if ((p.life -= dt) < 0) scene.remove(p.piece), p.piece.children[0].geometry.dispose(), pieces.splice(i, 1);
   }
-  if (dress.open === 1 && !dress.seen && !pieces.length) (dress.seen = true), dress.mirrorRoom(scene, [bodies.hero, bodies.haddad]); // the water shows the gap too
+  if (dress.open === 1 && !dress.seen && !pieces.length && !captive.over) (dress.seen = true), dress.mirrorRoom(scene, [bodies.hero, bodies.haddad]); // the water shows the gap too
   if (!player.out && player.position.z < -8.6) {
     player.out = true;
-    say("You made it out. Room complete!", 6);
+    say("You are out of the chain room. Now find a way out of this lab.", 5);
   }
 
   // The camera stands behind the right shoulder and comes closer when a wall is in the way
@@ -637,9 +745,11 @@ function step(dt) {
     yaw += view * Math.max(-1.1, Math.min(1.1, Math.max(-2.5, Math.min(change.first ? -0.6 : -0.95, side)) - side));
     pitch += view * (-0.34 - pitch);
   }
-  eye.copy(body.position).y += form.eye - 0.2 * view;
+  lowered += ((jump.flies ? 0.55 * (body.position.y - jump.from) : 0) - lowered) * (1 - Math.exp(-dt * 10));
+  eye.copy(body.position).y += form.eye - 0.2 * view - lowered;
   back.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  eye.addScaledVector(back, freeWay(eye, back, form.shoulder * (1 - view)));
+  share += (corridor.wide(body.position) - share) * (1 - Math.exp(-dt * 7));
+  eye.addScaledVector(back, Math.max(0, freeWay(eye, back, form.shoulder * (1 - view) * share + ELBOW) - ELBOW));
   if (slipping) (slip.subVectors(lastEye, eye)), (slipping = false); // the other body stands somewhere else and is taller: go there, do not jump
   if (slip.lengthSq() > 1e-5) {
     slip.multiplyScalar(Math.exp(-dt * 7));
@@ -648,7 +758,7 @@ function step(dt) {
   }
   lastEye.copy(eye);
   back.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  wishFar += (form.camera + view * ((player.form === "haddad" ? 3.2 : change.first ? 2 : 1.4) - form.camera) - wishFar) * (1 - Math.exp(-dt * 8));
+  wishFar += (Math.min(corridor.roomBehind(eye, back), form.camera + view * ((player.form === "haddad" ? 3.2 : change.first ? 2 : 1.4) - form.camera)) - wishFar) * (1 - Math.exp(-dt * 8));
   const { room, calm } = cameraRoom(eye, yaw, pitch, wishFar);
   zoom = Math.min(room, zoom + (calm - zoom) * (1 - Math.exp(-dt * (calm < zoom ? 24 : 3.5))));
   camera.position.copy(eye).addScaledVector(back, zoom);
@@ -664,6 +774,8 @@ function step(dt) {
   }
   change.show(camera, creature, player.form === "hero" ? haddad : hero, middleOf);
   dress.update(dt, camera, player.position, calm.matches);
+  corridor.lightBodies(dt);
+  corridor.clear(camera);
 }
 
 // ---------------------------------------------------------------- keyboard and mouse
@@ -671,7 +783,7 @@ const turnBy = (dx, dy, speed) => {
   look.yaw -= dx * speed;
   look.pitch = Math.max(-1.1, Math.min(0.55, look.pitch - dy * speed));
 };
-const ACTIONS = { hit, change: transform, use };
+const ACTIONS = { hit, change: transform, use, jump: jumpUp };
 const showSound = () => ($("sound").textContent = sound.off ? "Sound off" : "Sound on");
 function mute(off) {
   sound.turn(off);
@@ -689,6 +801,7 @@ addEventListener("keydown", (event) => {
   keys.add(event.code); // the place of the key, so an Arabic keyboard works too
   if (event.code === "KeyQ") transform();
   if (event.code === "KeyE") use();
+  if (event.code === "Space") jumpUp();
   if (event.code === "KeyM") mute(!sound.off);
 });
 addEventListener("keyup", (event) => keys.delete(event.code));
@@ -802,16 +915,22 @@ function frame(now) {
 
 try {
   say("Loading…", 600);
-  THREE.DefaultLoadingManager.onProgress = (file, done, all) => say(`Loading… ${Math.round((100 * done) / Math.max(all, 27))}%`, 600); // counts files, not bytes
+  THREE.DefaultLoadingManager.onProgress = (file, done, all) => say(`Loading… ${Math.round((100 * done) / Math.max(all, 28))}%`, 600); // counts files, not bytes
   await loadRoom();
   THREE.DefaultLoadingManager.onProgress = undefined;
   captive.begin();
   showForm();
   dress.mirrorRoom(scene, [bodies.hero, bodies.haddad]);
   renderer.compile(scene, camera); // the light of the change too, so the first one does not stop the picture
-  window.game = { dress, player, look, input, keys, solids, captive, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, transform, swapBodies, change, use, hero, haddad, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
+  const straight = new URLSearchParams(location.search).has("corridor"); // /game/?corridor starts after the puzzle: Haddad in front of the cracked wall
+  if (straight) {
+    captive.skip();
+    swapBodies(new THREE.Vector3(-0.5, 0, -5.9));
+    look.yaw = player.turn = player.aim = 0;
+  }
+  window.game = { dress, player, look, input, keys, solids, grounds, lines, captive, corridor, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, jump: jumpUp, transform, swapBodies, change, use, hero, haddad, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
   renderer.setAnimationLoop(frame);
-  say("Something is chained up in here. Find a way to free it.", 6);
+  say(straight ? "This wall is cracked. Hit it." : "Something is chained up in here. Find a way to free it.", 6);
 } catch (error) {
   say("The room could not load. Check that the server is running, then refresh the page.", 60);
   console.error(error);

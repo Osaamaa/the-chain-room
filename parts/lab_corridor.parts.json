@@ -1,0 +1,110 @@
+{
+  "model": "lab_corridor",
+  "status": "grey boxes, playable since 2026-12-25, waiting for Osama to try it. The finished look comes after that",
+  "units": "m",
+  "axes": "the same as in parts/chain_room.parts.json: x left to right, y front (-) to back (+), z up",
+  "note": "game/corridor.js builds the grey boxes straight from this file: change a number, refresh the page. scripts/61_draw_corridor_plan.mjs checks it and draws the plan",
+  "wall": 0.3,
+  "height": 3.4,
+  "bodies": {"haddad": {"radius": 1.25, "height": 2.4}, "hero": {"radius": 0.3, "height": 1.65}},
+  "places": [
+    {"name": "gap_chamber", "label": "ورا الحيطة المكسورة (موجودة)", "min": [-3.1, 7.8], "max": [2.1, 10.8], "for": "both", "exists": true},
+    {"name": "corridor", "label": "الممر", "min": [2.4, 7.8], "max": [17.4, 11.4], "for": "both"},
+    {"name": "side_passage", "label": "ممر الصيانة", "min": [9.4, 11.4], "max": [10.6, 14.1], "for": "hero"},
+    {"name": "control_room", "label": "أوضة التحكم", "min": [11.0, 11.7], "max": [14.0, 14.1], "for": "hero"},
+    {"name": "empty_cell", "label": "زنزانة فاضية", "min": [13.6, 6.0], "max": [16.2, 7.5], "for": "nobody"},
+    {"name": "power_entry", "label": "أوضة الكهربا (بعدين)", "min": [17.7, 7.8], "max": [20.0, 11.4], "for": "both", "later": true}
+  ],
+  "openings": [
+    {"name": "corridor_mouth", "min": [2.1, 7.8], "max": [2.4, 10.8], "height": 3.4, "for": "both"},
+    {"name": "passage_door", "min": [9.4, 11.4], "max": [10.6, 11.7], "height": 2.1, "for": "hero"},
+    {"name": "control_door", "min": [10.6, 12.9], "max": [11.0, 14.1], "height": 2.1, "for": "hero"},
+    {"name": "window", "min": [11.6, 11.4], "max": [13.4, 11.7], "from": 1.0, "height": 2.2, "for": "nobody"},
+    {"name": "cell_glass", "min": [13.6, 7.5], "max": [16.2, 7.8], "from": 0.5, "height": 2.6, "for": "nobody", "broken": true}
+  ],
+  "gates": [
+    {"name": "lockdown_gate", "min": [2.7, 7.8, 0], "max": [3.0, 11.4, 3.4], "note": "falls behind the player, so the chain room is no longer drawn"},
+    {"name": "steel_gate", "min": [12.4, 7.8, 0], "max": [12.7, 11.4, 3.4], "note": "too strong for Haddad, goes up with the lever"},
+    {"name": "power_door", "min": [17.4, 8.1, 0], "max": [17.7, 11.1, 2.9], "panels": [4, 3], "role": "breakable_by_haddad"}
+  ],
+  "lockdown_at_x": 4.6,
+  "steam": {"from_x": 6.6, "to_x": 10.6, "jets_x": [6.9, 7.8, 8.7, 9.6, 10.3], "height": 1.3, "wall_y": 8.3, "pipe_radius": 0.18, "note": "also blows into the door of the small passage, so the hero needs Haddad to shut it off first"},
+  "warnings": [6.35, 12.1],
+  "valve": {"min": [10.5, 7.8, 0.9], "max": [11.5, 8.35, 2.0], "wheel_at": [11.0, 8.31, 1.45], "across": 0.75, "note": "this big because the fist of Haddad comes down from above: over a small wheel it met the wall first"},
+  "lever": {"at": [11.8, 11.98, 0.9], "long": 0.42, "note": "on the desk under the window, so the player sees the gate go up"},
+  "hatch": {"at": [-0.5, 10.6], "note": "the ladder in the gap chamber: closed, kept for later"},
+  "signs": [
+    {"text": "POWER ROOM  →", "at": [5.1, 11.38, 2.85], "size": [2.4, 0.42], "looks": "front", "colour": "#1F4A38"},
+    {"text": "SUBJECT 02|MOVED TO POWER ROOM", "at": [16.8, 7.82, 1.6], "size": [1.05, 0.5], "looks": "back", "colour": "#5A2A20"}
+  ],
+  "lamps": [
+    {"name": "alarm", "at": [4.9, 9.6, 3.25], "power": 5, "channel": 1, "in": "corridor"},
+    {"name": "flicker", "at": [10.0, 9.7, 3.25], "power": 5, "channel": 3, "in": "corridor"},
+    {"name": "far", "at": [15.0, 9.6, 3.25], "power": 5, "channel": 0, "in": "corridor"},
+    {"name": "control", "at": [12.5, 13.1, 2.45], "power": 3.5, "channel": 0, "in": "side"},
+    {"name": "power", "at": [19.2, 9.6, 2.2], "power": 9, "channel": 2, "in": "corridor"}
+  ],
+  "look": {
+    "note": "the finished look (scripts 62 to 65, game/corridor_look.js), read off the two painted pictures. It lies on top of the grey boxes and moves nothing. Places on walls: [x, z], on the floor: [x, y]",
+    "tile": 0.15, "tile_top": 1.8,
+    "wall_lamp": [3.4, 11.4, 2.78],
+    "trays": {"left": [[3.2, 12.2], [12.95, 17.25]], "right": [[3.2, 10.55], [12.95, 17.25]], "z": 3.17},
+    "puddles": [[5.4, 10.85, 0.3, 0.26], [4.7, 10.8, 0.34, 0.34], [4.85, 8.5, 0.48, 0.34], [3.75, 9.3, 0.24, 0.28], [8.4, 8.6, 0.64, 0.26], [8.3, 10.75, 0.6, 0.25], [10.4, 10.65, 0.6, 0.2], [11.4, 9.0, 0.36, 0.37], [16.5, 10.75, 0.36, 0.32], [15.65, 10.45, 0.31, 0.28], [15.2, 10.7, 0.31, 0.39], [15.8, 8.75, 0.34, 0.39], [13.6, 9.9, 0.38, 0.28], [18.9, 9.3, 0.51, 0.49]],
+    "missing_tiles": {"left": [[3.58, 1.28, 0.17, 0.2], [3.86, 1.52, 0.09, 0.06], [7.6, 0.45, 0.13, 0.17], [8.9, 1.2, 0.08, 0.07], [14.73, 1.12, 0.09, 0.1], [15.01, 0.72, 0.09, 0.12], [16.7, 0.35, 0.12, 0.1]], "right": [[3.76, 1.13, 0.09, 0.08], [4.25, 0.76, 0.08, 0.1], [6.1, 0.5, 0.12, 0.09], [9.1, 0.4, 0.16, 0.13], [13.2, 1.3, 0.1, 0.12], [17.0, 0.6, 0.08, 0.09]]},
+    "peeling": {"left": [[3.74, 2.2, 0.2, 0.17], [4.4, 1.95, 0.2, 0.09], [7.4, 2.6, 0.35, 0.3], [8.8, 2.1, 0.25, 0.2], [11.1, 2.9, 0.3, 0.2], [15.29, 2.6, 0.28, 0.42], [15.94, 2.0, 0.09, 0.16], [13.3, 2.8, 0.3, 0.25]], "right": [[4.15, 2.75, 0.5, 0.42], [2.95, 2.15, 0.22, 0.25], [6.4, 2.3, 0.4, 0.25], [8.6, 2.8, 0.45, 0.25], [15.2, 2.85, 0.3, 0.16], [14.3, 3.0, 0.35, 0.2], [16.8, 2.5, 0.22, 0.3]], "end": [[8.0, 2.6, 0.12, 0.2], [9.8, 3.15, 0.5, 0.12]]},
+    "rust_runs": {"left": [[4.37, 1.0], [6.15, 0.75], [5.3, 0.45], [3.35, 0.5], [7.9, 0.7], [9.0, 0.5], [11.3, 0.7], [13.5, 0.6], [14.78, 0.7], [15.54, 1.0], [16.44, 0.75]], "right": [[3.13, 0.6], [3.56, 0.8], [4.27, 0.7], [4.64, 1.0], [5.9, 0.5], [7.4, 0.8], [9.2, 0.6], [11.6, 0.6], [13.1, 0.8], [14.7, 0.6], [15.7, 0.6], [16.3, 0.9]], "end": [[7.95, 0.6], [8.9, 0.7], [10.4, 0.8], [11.25, 0.7]]}
+  },
+  "colours": {"wall": "#82837F", "floor": "#5E5E5C", "metal": "#8A6248", "dark": "#3C3D40", "gate": "#8C4A3A", "valve": "#C03A28", "lever": "#D8641E", "power": "#4E7FA8", "desk": "#55606A", "lamp": "#F2EFE9"},
+  "parts": [
+    {"name": "floor_corridor", "min": [2.1, 7.5, -0.2], "max": [17.7, 11.7, 0], "colour": "floor", "solid": "ground"},
+    {"name": "floor_side", "min": [9.1, 11.7, -0.2], "max": [14.3, 14.4, 0], "colour": "floor", "solid": "ground"},
+    {"name": "floor_power", "min": [17.7, 7.5, -0.2], "max": [20.3, 11.7, 0], "colour": "floor", "solid": "ground"},
+    {"name": "ceiling_corridor", "min": [2.12, 7.5, 3.4], "max": [20.3, 11.7, 3.6], "colour": "wall", "camera": true},
+    {"name": "ceiling_side", "min": [9.1, 11.7, 2.6], "max": [14.3, 14.4, 2.8], "colour": "wall", "camera": true},
+
+    {"name": "wall_front_1", "min": [2.12, 7.65, 0], "max": [5.8, 7.8, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_front_2", "min": [5.8, 7.5, 0], "max": [13.6, 7.8, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_front_3", "min": [16.2, 7.5, 0], "max": [20.3, 7.8, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "cell_sill", "min": [13.6, 7.5, 0], "max": [16.2, 7.8, 0.5], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "cell_lintel", "min": [13.6, 7.5, 2.6], "max": [16.2, 7.8, 3.4], "colour": "wall", "camera": true},
+
+    {"name": "wall_left_end", "min": [2.12, 10.8, 0], "max": [2.4, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_back_1", "min": [2.4, 11.4, 0], "max": [9.4, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "passage_lintel", "min": [9.4, 11.4, 2.1], "max": [10.6, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_back_2", "min": [10.6, 11.4, 0], "max": [11.6, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "window_sill", "min": [11.6, 11.4, 0], "max": [13.4, 11.7, 1.0], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "window_lintel", "min": [11.6, 11.4, 2.2], "max": [13.4, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_back_3", "min": [13.4, 11.4, 0], "max": [20.3, 11.7, 3.4], "colour": "wall", "solid": "box", "camera": true},
+
+    {"name": "wall_end_front", "min": [17.4, 7.8, 0], "max": [17.7, 8.1, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_end_back", "min": [17.4, 11.1, 0], "max": [17.7, 11.4, 3.4], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_end_top", "min": [17.4, 8.1, 2.9], "max": [17.7, 11.1, 3.4], "colour": "wall", "camera": true},
+    {"name": "wall_power_end", "min": [20.0, 7.8, 0], "max": [20.3, 11.4, 3.4], "colour": "wall", "solid": "box", "camera": true},
+
+    {"name": "wall_side_left", "min": [9.1, 11.7, 0], "max": [9.4, 14.4, 2.6], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_side_back", "min": [9.4, 14.1, 0], "max": [14.3, 14.4, 2.6], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_side_between", "min": [10.6, 11.7, 0], "max": [11.0, 12.9, 2.6], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "control_lintel", "min": [10.6, 12.9, 2.1], "max": [11.0, 14.1, 2.6], "colour": "wall", "solid": "box", "camera": true},
+    {"name": "wall_side_right", "min": [14.0, 11.7, 0], "max": [14.3, 14.1, 2.6], "colour": "wall", "solid": "box", "camera": true},
+
+    {"name": "cell_left", "min": [13.3, 5.7, 0], "max": [13.6, 7.5, 2.9], "colour": "wall"},
+    {"name": "cell_right", "min": [16.2, 5.7, 0], "max": [16.5, 7.5, 2.9], "colour": "wall"},
+    {"name": "cell_back", "min": [13.6, 5.7, 0], "max": [16.2, 6.0, 2.9], "colour": "wall"},
+    {"name": "cell_floor", "min": [13.6, 6.0, -0.2], "max": [16.2, 7.5, 0], "colour": "floor"},
+    {"name": "cell_top", "min": [13.6, 6.0, 2.6], "max": [16.2, 7.5, 2.9], "colour": "wall"},
+    {"name": "cell_bed", "min": [13.6, 6.0, 0.4], "max": [15.4, 6.7, 0.5], "colour": "dark"},
+
+    {"name": "desk", "min": [11.2, 11.7, 0], "max": [13.6, 12.15, 0.9], "colour": "desk", "solid": "box"},
+    {"name": "lever_foot", "min": [11.68, 11.88, 0.9], "max": [11.92, 12.08, 0.96], "colour": "dark"},
+
+    {"name": "steam_pipe", "shape": "cylinder", "axis": "x", "at": [7.98, 1.3], "from": 4.6, "to": 10.6, "radius": 0.18, "colour": "metal", "solid": "box"},
+    {"name": "steam_pipe_up", "shape": "cylinder", "axis": "z", "at": [11.0, 7.98], "from": 1.9, "to": 3.4, "radius": 0.18, "colour": "metal", "solid": "box"},
+    {"name": "nozzle_1", "shape": "cylinder", "axis": "y", "at": [6.9, 1.3], "from": 8.1, "to": 8.3, "radius": 0.07, "colour": "dark"},
+    {"name": "nozzle_2", "shape": "cylinder", "axis": "y", "at": [7.8, 1.3], "from": 8.1, "to": 8.3, "radius": 0.07, "colour": "dark"},
+    {"name": "nozzle_3", "shape": "cylinder", "axis": "y", "at": [8.7, 1.3], "from": 8.1, "to": 8.3, "radius": 0.07, "colour": "dark"},
+    {"name": "nozzle_4", "shape": "cylinder", "axis": "y", "at": [9.6, 1.3], "from": 8.1, "to": 8.3, "radius": 0.07, "colour": "dark"},
+    {"name": "nozzle_5", "shape": "cylinder", "axis": "y", "at": [10.3, 1.3], "from": 8.1, "to": 8.3, "radius": 0.07, "colour": "dark"},
+    {"name": "valve_plate", "min": [10.55, 7.8, 0.95], "max": [11.45, 8.12, 1.95], "colour": "desk"},
+    {"name": "valve_neck", "shape": "cylinder", "axis": "y", "at": [11.0, 1.45], "from": 8.1, "to": 8.3, "radius": 0.09, "colour": "dark"}
+  ]
+}

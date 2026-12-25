@@ -25,13 +25,14 @@
 - ساعة كبيرة على إيده الشمال بقرص مدوّر منوّر برتقالي، وحواليه 10 نقط. نقطة بتنوّر مع كل وحش يتحرر (اقتراحي).
 - مش بننسخ: الرمز، ورقم 10، والأسود في أخضر، وشكل الساعة الأصلي.
 
-## الأفعال (3 بس، عشان الموبايل)
+## الأفعال (4 بس، عشان الموبايل)
 
 | الفعل | لابتوب | موبايل |
 |---|---|---|
 | Hit | كليك شمال | زرار كبير |
 | Use | E | زرار |
 | Transform | Q | زرار Change |
+| Jump (طلب أسامة، 2026-12-25) | Space | زرار Jump |
 
 ## المرحلة الأولى: 3 أوض
 
@@ -42,6 +43,18 @@
 | 1. المخزن | 6 × 8 × 3 متر | صناديق خشب، برميل، لمبة واحدة، باب حديد | يمشي، ويكسر صندوق، وياخد المفتاح |
 | 2. ممر المواسير | 3 × 12 × 3 متر | مواسير، بخار، لمبة بترعش، حارس واحد | يضرب ويهرب من الضرب |
 | 3. قاعة السلاسل | 11 × 15 × 5 متر (اتقاست من الصورة، والطول اختياري) | 4 سلاسل تقيلة، منصة حديد، حيطة مشققة | يحارب الهدّاد، ويتحوّل له، ويكسر الحيطة ويخرج |
+
+### بعد قاعة السلاسل (2026-12-25)
+
+القصة دلوقتي بتبدأ من قاعة السلاسل: البطل يحرّر الهدّاد، والهدّاد يكسر الحيطة، وبعدها:
+
+| المكان | الحالة | فيه إيه |
+|---|---|---|
+| ممر المعمل | مبني بالصناديق الرمادية، مستني رأي أسامة | بخار، محبس، باب صغير، دراع، بوابة صلب، باب أخير |
+| أوضة الكهربا | اقتراح، لسه ما اتبنتش | الوحش التاني (الصاعق) محبوس فيها، والمعمل كله شغّال على كهربته: اللمبات والبوابات والإنذار. لما يتحرر النور يقطع |
+| السلم والفتحة اللي فوق | مقفولة دلوقتي | الطلعة للعالم المفتوح، بعدين |
+
+**الحراس (فكرة أسامة، لسه ما اتقررتش):** ناس المعمل اللي حابسين الوحوش. الاقتراح إنهم يظهروا بعد أوضة الكهربا، والبطل يستخبى منهم أو يواجههم بالهدّاد. محتاجين شكل وحركات وطريقة يشوفوا بيها اللاعب ويطاردوه، ونتفق الأول بيعملوا إيه لما يمسكوه.
 
 ## الوحوش العشرة
 
@@ -137,4 +150,45 @@ Three-quarter front view, standing straight, calm face, mouth closed.
 Both arms straight and 45 degrees away from the body, legs slightly apart, hands open and empty, fingers slightly spread and not touching anything.
 Jacket zipped up and close to the body, nothing hanging loose.
 Full body, nothing cropped. Plain light grey background, soft even light, no shadows. No text.
+```
+
+### 5. ممر المعمل (2026-12-25)
+
+الممر اتبنى بالصناديق الرمادية الأول، وأسامة لعبه وعجبه. الصور من جوه اللعبة في `references/lab_corridor/`، وأماكن الكاميرا في `cameras.json` عشان نقارن بيها بعدين.
+
+ممر المعمل: الصورة الأولى (في محادثة جديدة، مع `references/lab_corridor/corridor_1.png` و`references/chain_room/look.png`):
+
+```
+I'm attaching two pictures.
+Picture 1 is a plain grey view of a corridor in my video game. Its shapes and places are final.
+Picture 2 is the finished look of the room next to it.
+
+Paint the corridor of picture 1 as a finished game environment, with the same mood and realism as picture 2. It is the same secret underground laboratory, but this part is newer, colder and more clinical.
+
+Keep from picture 1, exactly: the camera, the perspective, and the place and size of everything: walls, ceiling, the small doorway and the window on the left, the big closed gate at the end, the pipe with five nozzles and the red wheel on the right, the striped line on the floor, the sign on the left wall. The thin grid lines are only for measuring, leave them out. Do not add doors, windows, stairs or anything that changes the shape of the corridor.
+
+Materials:
+- Walls: dirty white tiles up to shoulder height, some cracked or missing, worn painted concrete above them, water stains and rust runs.
+- Floor: worn grey industrial floor with scratches, drag marks and a few shallow puddles.
+- Ceiling: bare concrete, thin cable trays, long fluorescent lamps in metal cages.
+- End: a heavy steel security gate, dark red paint chipped down to bare metal, thick horizontal ribs, rivets.
+- Right: an old rusted steam pipe with flanges and bolts. Its near end bends into the wall. Five short black nozzles with thin wisps of steam, and a big red valve wheel on a dark steel plate.
+- Left: a steel door frame around the small doorway, and thick safety glass in a steel frame.
+- Sign on the left wall: green metal, white letters, exactly this text: POWER ROOM →
+
+Light: cold white light from the ceiling lamps, dark corners, one weak red warning light near the camera.
+Realistic, like a modern video game. No people, no creatures, no other text, no logos. Landscape 16:9.
+```
+
+ممر المعمل: الصورة التانية (في نفس المحادثة، مع `references/lab_corridor/corridor_2.png`):
+
+```
+Same corridor, same materials, same light and same realism as the picture you just made. This is its next part, behind the red gate.
+Keep from the attached grey picture, exactly: the camera, the perspective, and the place and size of everything. The thin grid lines are only for measuring, leave them out.
+
+- End: a heavy blue steel door made of 4 x 3 big riveted panels, old and dented, chipped blue paint. Cold blue light flickers under it and through the thin gaps between the panels, as if electricity runs wild behind it.
+- Right: an empty cell behind a wide window of thick safety glass. The glass is broken from the inside: a big jagged hole, sharp pieces still in the frame, small pieces on the floor. Inside it is dark, with bare concrete and a simple metal bed.
+- Between them: a small dark red metal sign with white letters, exactly this text: SUBJECT 02 MOVED TO POWER ROOM
+
+No people, no creatures, no other text, no logos. Landscape 16:9.
 ```

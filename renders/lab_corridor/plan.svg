@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1140"><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L9 5L0 9Z" fill="#2A2118"/></marker><marker id="go" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker><pattern id="bars" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#E9C9BF"/><path d="M0 6L6 0" stroke="#8C3A2B" stroke-width="2"/></pattern><linearGradient id="fade"><stop offset="0" stop-color="#1F6FB2" stop-opacity=".45"/><stop offset="1" stop-color="#1F6FB2" stop-opacity=".06"/></linearGradient></defs><style>text{fill:#2A2118;font-family:"Segoe UI",Tahoma,sans-serif}.title{font-size:28px;font-weight:700}.head{font-size:20px;font-weight:700}.place{font-size:16px;font-weight:600}.note{font-size:15px}.small{font-size:13px}.step{font-size:16px}.size{font-size:14px;font-weight:600}.en{font-size:12px;font-weight:700}.en[fill]{fill:#fff}.num{font-size:16px;font-weight:700;fill:#fff}</style><rect width="1240" height="1140" fill="#FBF8F2"/>
+<text x="620" y="44" text-anchor="middle" class="title" direction="rtl" >مخطط ممر المعمل</text>
+<text x="620" y="74" text-anchor="middle" class="note" direction="rtl" >المقاسات بالمتر، والدواير المنقّطة هي حجم الهداد والبطل الحقيقي</text>
+<rect x="96.6" y="447.2" width="312.8" height="80.5" fill="#D3CCBD" />
+<rect x="372.6" y="254" width="717.6" height="193.2" fill="#4A4742" />
+<rect x="694.6" y="129.8" width="82.8" height="151.8" fill="#4A4742" />
+<rect x="768.2" y="129.8" width="165.6" height="138" fill="#4A4742" />
+<rect x="887.8" y="433.4" width="147.2" height="96.6" fill="#4A4742" />
+<rect x="119.6" y="281.6" width="266.8" height="165.6" fill="#4A4742" />
+<rect x="92" y="433.4" width="317.4" height="13.8" fill="#4A4742" />
+<rect x="694.6" y="129.8" width="87.4" height="138" fill="#4A4742" />
+<rect x="133.4" y="295.4" width="239.2" height="138" fill="#D3CCBD" />
+<rect x="386.4" y="267.8" width="690" height="165.6" fill="#E4DED2" />
+<rect x="708.4" y="143.6" width="55.2" height="124.2" fill="#F3D9B8" />
+<rect x="782" y="143.6" width="138" height="110.4" fill="#F3D9B8" />
+<rect x="901.6" y="447.2" width="119.6" height="69" fill="#D3CCBD" />
+<rect x="133.4" y="433.4" width="239.2" height="13.8" fill="#D3CCBD" />
+<rect x="372.6" y="295.4" width="13.8" height="138" fill="#E4DED2" />
+<rect x="708.4" y="254" width="55.2" height="13.8" fill="#F3D9B8" />
+<rect x="763.6" y="143.6" width="18.4" height="55.2" fill="#F3D9B8" />
+<rect x="809.6" y="254" width="82.8" height="13.8" fill="#BFE0EA" />
+<rect x="901.6" y="433.4" width="119.6" height="13.8" fill="#BFE0EA" />
+<rect x="1090.2" y="254" width="87.4" height="193.2" fill="url(#fade)" />
+<path d="M138 441.67999999999995l14 -7 12 9 15 -10 13 8 16 -7 14 9 15 -8 12 7 16 -9 14 8 15 -8 13 7 14 -8 15 9 14 -7 16 6" stroke="#8C3A2B" fill="none" stroke-width="2.5"/>
+<text x="253" y="500.1" text-anchor="middle" class="place" direction="rtl" >أوضة السلاسل</text>
+<text x="186.3" y="417.3" text-anchor="middle" class="small" direction="rtl" >الحيطة المكسورة</text>
+<rect x="241.5" y="295.4" width="23" height="11.5" fill="#4A4742" />
+<text x="253" y="323" text-anchor="middle" class="small" direction="rtl" >السلم (الفتحة مقفولة)</text>
+<rect x="579.6" y="267.8" width="184" height="165.6" fill="#7FA3B5" fill-opacity=".28"/>
+<rect x="487.6" y="416.8" width="276" height="16.6" fill="#9A6B4A" />
+<rect x="759" y="408.1" width="46" height="25.3" fill="#55606A" />
+<path d="M593.4000000000001 419.59999999999997L577.4000000000001 281.6Q593.4000000000001 263.19999999999993 609.4000000000001 281.6Z" fill="#7FA3B5" fill-opacity=".55"/>
+<path d="M634.8000000000001 419.59999999999997L618.8000000000001 281.6Q634.8000000000001 263.19999999999993 650.8000000000001 281.6Z" fill="#7FA3B5" fill-opacity=".55"/>
+<path d="M676.1999999999999 419.59999999999997L660.1999999999999 281.6Q676.1999999999999 263.19999999999993 692.1999999999999 281.6Z" fill="#7FA3B5" fill-opacity=".55"/>
+<path d="M717.6 419.59999999999997L701.6 281.6Q717.6 263.19999999999993 733.6 281.6Z" fill="#7FA3B5" fill-opacity=".55"/>
+<path d="M749.8000000000001 419.59999999999997L733.8000000000001 281.6Q749.8000000000001 263.19999999999993 765.8000000000001 281.6Z" fill="#7FA3B5" fill-opacity=".55"/>
+<circle cx="782" cy="409.93999999999994" r="13" fill="#8C3A2B" stroke="#fff" stroke-width="2"/>
+<rect x="400.2" y="267.8" width="13.8" height="165.6" fill="url(#bars)" stroke="#8C3A2B" stroke-width="1.5"/>
+<rect x="846.4" y="267.8" width="13.8" height="165.6" fill="url(#bars)" stroke="#8C3A2B" stroke-width="1.5"/>
+<rect x="1076.4" y="281.6" width="13.8" height="138" fill="#1F6FB2" />
+<rect x="791.2" y="233.3" width="110.4" height="20.7" fill="#A9B1B8" />
+<circle cx="818.8000000000001" cy="241.11999999999995" r="8" fill="#C8501E" stroke="#fff" stroke-width="2"/>
+<path d="M253 474.8L253 359.8L331.2 350.6L777.4 350.6" stroke="#5B4A8A" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".75" marker-end="url(#go)"/>
+<path d="M736 334.5L736 171.2L818.8 171.2L818.8 212.6" stroke="#C8501E" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".75" marker-end="url(#go)"/>
+<path d="M809.6 313.8L906.2 313.8" stroke="#C8501E" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".75" marker-end="url(#go)"/>
+<path d="M933.8 350.6L1053.4 350.6" stroke="#5B4A8A" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".75" marker-end="url(#go)"/>
+<circle cx="515.2" cy="350.6" r="57.5" fill="#5B4A8A" fill-opacity=".18" stroke="#5B4A8A" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="736" cy="221.8" r="13.8" fill="#C8501E" fill-opacity=".18" stroke="#C8501E" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="979.8" cy="350.6" r="57.5" fill="#5B4A8A" fill-opacity=".18" stroke="#5B4A8A" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="871.7" y="205.7" text-anchor="middle" class="place" direction="rtl" >أوضة التحكم</text>
+<text x="961.4" y="486.3" text-anchor="middle" class="place" direction="rtl" >زنزانة فاضية</text>
+<text x="1133.9" y="313.8" text-anchor="middle" class="place" direction="rtl" >أوضة</text>
+<text x="1133.9" y="336.8" text-anchor="middle" class="place" direction="rtl" >الكهربا</text>
+<text x="1133.9" y="359.8" text-anchor="middle" class="small" direction="rtl" >(بعدين)</text>
+<text x="650.9" y="185" text-anchor="middle" class="place" direction="rtl" >ممر الصيانة</text>
+<circle cx="338.1" cy="389.7" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="338.1" y="395.7" text-anchor="middle" class="num">1</text>
+<circle cx="653.2" cy="306.9" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="653.2" y="312.9" text-anchor="middle" class="num">2</text>
+<circle cx="782" cy="385.1" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="782" y="391.1" text-anchor="middle" class="num">3</text>
+<circle cx="736" cy="297.7" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="736" y="303.7" text-anchor="middle" class="num">4</text>
+<circle cx="841.8" cy="171.2" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="841.8" y="177.2" text-anchor="middle" class="num">5</text>
+<circle cx="890.1" cy="405.8" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="890.1" y="411.8" text-anchor="middle" class="num">6</text>
+<circle cx="1051.1" cy="403.5" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="1051.1" y="409.5" text-anchor="middle" class="num">7</text>
+<path d="M386.4 541.5L1076.4 541.5" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="711.4" y="531.5" width="40" height="20" fill="#FBF8F2" />
+<text x="731.4" y="546.5" text-anchor="middle" class="size">15 m</text>
+<path d="M437 433.4L437 267.8" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="421" y="340.6" width="32" height="20" fill="#FBF8F2" />
+<text x="437" y="355.6" text-anchor="middle" class="size">3.6</text>
+<path d="M708.4 119.7L763.6 119.7" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="720" y="109.7" width="32" height="20" fill="#FBF8F2" />
+<text x="736" y="124.7" text-anchor="middle" class="size">1.2</text>
+<path d="M782 119.7L920 119.7" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="835" y="109.7" width="32" height="20" fill="#FBF8F2" />
+<text x="851" y="124.7" text-anchor="middle" class="size">3.0</text>
+<path d="M945.3 254L945.3 143.6" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="929.3" y="188.8" width="32" height="20" fill="#FBF8F2" />
+<text x="945.3" y="203.8" text-anchor="middle" class="size">2.4</text>
+<text x="620" y="584" text-anchor="middle" class="head" direction="rtl" >الممر من الجنب</text>
+<rect x="386.4" y="615.6" width="690" height="156.4" fill="#E4DED2" />
+<rect x="372.6" y="772" width="717.6" height="9.2" fill="#4A4742" />
+<rect x="372.6" y="606.4" width="717.6" height="9.2" fill="#4A4742" />
+<rect x="579.6" y="615.6" width="184" height="156.4" fill="#7FA3B5" fill-opacity=".35"/>
+<rect x="708.4" y="675.4" width="55.2" height="96.6" fill="#F3D9B8" stroke="#4A4742" stroke-width="2"/>
+<rect x="809.6" y="670.8" width="82.8" height="55.2" fill="#BFE0EA" stroke="#4A4742" stroke-width="2"/>
+<rect x="400.2" y="615.6" width="13.8" height="156.4" fill="url(#bars)" stroke="#8C3A2B" stroke-width="1.5"/>
+<rect x="846.4" y="615.6" width="13.8" height="156.4" fill="url(#bars)" stroke="#8C3A2B" stroke-width="1.5"/>
+<rect x="1076.4" y="638.6" width="13.8" height="133.4" fill="#1F6FB2" />
+<rect x="464.6" y="685.9" width="92" height="86.1" rx="23" fill="#5B4A8A" fill-opacity=".85"/><circle cx="510.6" cy="674.8" r="13.2" fill="#5B4A8A"/>
+<text x="510.6" y="653.6" text-anchor="middle" class="small" direction="rtl" >الهداد 2.4</text>
+<rect x="725.6" y="712.8" width="20.7" height="59.2" rx="5.2" fill="#C8501E" fill-opacity=".85"/><circle cx="736" cy="705.2" r="9.1" fill="#C8501E"/>
+<text x="736" y="667.4" text-anchor="middle" class="small" direction="rtl" >البطل 1.65</text>
+<rect x="457.7" y="622.5" width="105.8" height="18.4" fill="#2F4A3C" />
+<text x="510.6" y="635.8" text-anchor="middle" class="en" fill="#fff">POWER ROOM →</text>
+<path d="M349.6 772L349.6 615.6" stroke="#2A2118" fill="none" stroke-width="1.2" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<rect x="333.6" y="683.8" width="32" height="20" fill="#FBF8F2" />
+<text x="349.6" y="698.8" text-anchor="middle" class="size">3.4</text>
+<text x="625.6" y="698.4" text-anchor="middle" class="small" direction="rtl" >بخار</text>
+<text x="828" y="702.1" text-anchor="middle" class="small" direction="rtl" >شباك</text>
+<text x="409.4" y="597.4" text-anchor="middle" class="small" direction="rtl" >باب بينزل وراك</text>
+<text x="853.3" y="597.4" text-anchor="middle" class="small" direction="rtl" >باب صلب بيترفع بالدراع</text>
+<text x="1076.4" y="597.4" text-anchor="middle" class="small" direction="rtl" >باب بيتكسر</text>
+<text x="620" y="836" text-anchor="middle" class="head" direction="rtl" >اللي هيحصل بالترتيب</text>
+<circle cx="1110" cy="872" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="1110" y="878" text-anchor="middle" class="num">1</text>
+<text x="1080" y="878" class="step" direction="rtl" text-anchor="start">تعدّي من الحيطة المكسورة وتلف يمين. باب حديد ينزل وراك ولمبة حمرا تشتغل.</text>
+<circle cx="1110" cy="910" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="1110" y="916" text-anchor="middle" class="num">2</text>
+<text x="1080" y="916" class="step" direction="rtl" text-anchor="start">بخار سخن قافل الممر. البطل بيترجع لورا من غير ما يموت، والهداد بيعدّي عادي.</text>
+<circle cx="1110" cy="948" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="1110" y="954" text-anchor="middle" class="num">3</text>
+<text x="1080" y="954" class="step" direction="rtl" text-anchor="start">الهداد يضرب المحبس، والبخار يقف وسكة الباب الصغير تفتح.</text>
+<circle cx="1110" cy="986" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="1110" y="992" text-anchor="middle" class="num">4</text>
+<text x="1080" y="992" class="step" direction="rtl" text-anchor="start">باب صلب، والهداد مايقدرش عليه. ترجع بطل وتدخل ممر الصيانة الضيق.</text>
+<circle cx="1110" cy="1024" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="1110" y="1030" text-anchor="middle" class="num">5</text>
+<text x="1080" y="1030" class="step" direction="rtl" text-anchor="start">تشد الدراع في أوضة التحكم، وتشوف الباب وهو بيترفع من الشباك.</text>
+<circle cx="1110" cy="1062" r="15" fill="#C8501E" stroke="#fff" stroke-width="2"/><text x="1110" y="1068" text-anchor="middle" class="num">6</text>
+<text x="1080" y="1068" class="step" direction="rtl" text-anchor="start">تعدّي جنب زنزانة إزازها مكسور، ولوحة: وحش رقم 2 اتنقل لأوضة الكهربا.</text>
+<circle cx="1110" cy="1100" r="15" fill="#5B4A8A" stroke="#fff" stroke-width="2"/><text x="1110" y="1106" text-anchor="middle" class="num">7</text>
+<text x="1080" y="1106" class="step" direction="rtl" text-anchor="start">نور أزرق بيرعش من تحت آخر باب. الهداد يكسره، وتبدأ الأوضة الجاية.</text>
+<circle cx="250" cy="872" r="9" fill="#5B4A8A"/><text x="235" y="878" class="step" direction="rtl" text-anchor="start">وإنت الهداد</text>
+<circle cx="250" cy="902" r="9" fill="#C8501E"/><text x="235" y="908" class="step" direction="rtl" text-anchor="start">وإنت البطل</text>
+</svg>

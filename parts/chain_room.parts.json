@@ -15,7 +15,7 @@
   "my_choices": [
     "room length 15 m, so the platform is in the middle (the picture does not show the front wall)",
     "front wall with an iron door, 1.6 x 2.4 m",
-    "way out behind the cracked section, 3 m deep",
+    "way out behind the cracked section, 3 m deep. Its right side is open up to 3.4 m: there the corridor begins (parts/lab_corridor.parts.json)",
     "each tall crate of the picture (1.2 x 1.6 m) is two of our finished crates on top of each other",
     "barrel in its real size, 0.6 x 0.9 m (about 0.9 x 1.5 m in the picture)",
     "front edge of the ceiling opening"
@@ -42,7 +42,7 @@
     {"name": "grate", "label": "شبكة السقف", "shape": "grate", "min": [-2.3, -0.9, 5.1], "max": [2.1, 4.27, 5.2], "bars": [11, 13], "bar": 0.05, "colour": "dark", "solid": "none"},
     {"name": "exit_floor", "label": "أرض المخرج", "shape": "box", "min": [-3.1, 7.5, -0.2], "max": [2.1, 10.8, 0], "colour": "floor", "solid": "ground"},
     {"name": "exit_left", "label": "المخرج", "shape": "box", "min": [-3.4, 7.8, -0.2], "max": [-3.1, 10.8, 4.2], "colour": "concrete", "solid": "box"},
-    {"name": "exit_right", "label": "المخرج", "shape": "box", "min": [2.1, 7.8, -0.2], "max": [2.4, 10.8, 4.2], "colour": "concrete", "solid": "box"},
+    {"name": "exit_right_top", "label": "المخرج", "shape": "box", "min": [2.1, 7.8, 3.4], "max": [2.4, 10.8, 4.2], "colour": "concrete", "solid": "none"},
     {"name": "exit_end", "label": "المخرج", "shape": "box", "min": [-3.4, 10.8, -0.2], "max": [2.4, 11.1, 4.2], "colour": "concrete", "solid": "box"},
     {"name": "exit_top", "label": "المخرج", "shape": "box", "min": [-3.4, 7.8, 4.2], "max": [2.4, 11.1, 4.5], "colour": "concrete", "solid": "none"},
     {"name": "platform", "label": "المنصة", "shape": "cylinder", "axis": "z", "at": [0, 0], "from": 0, "to": 0.33, "radius": 2.83, "sides": 48, "colour": "metal", "solid": "cylinder"},

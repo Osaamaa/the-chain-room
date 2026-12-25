@@ -1,6 +1,7 @@
 // The sounds of the watch, made by the browser itself: no files to load. Browsers stay silent until the player has touched the
 // page or pressed a key, so everything starts with the first of these (wake).
 // The three sounds are plain functions of (context, out, start), so game/test_room.js can work them out without a loudspeaker.
+const mixed = (a, b, t) => a + (b - a) * t;
 const clampLow = 0.0001; // an exponential ramp cannot reach 0
 
 // One tone. pitch: [from, to] in hertz, level: [[seconds, loudness], ...]
@@ -155,6 +156,38 @@ export const SCENE = {
     tone(context, out, start, "triangle", [260, 90], [[0.003, 0.5], [0.12, 0.0001]]);
     air(context, out, start, "lowpass", [2600, 200], 0.8, [[0.003, 0.7], [0.22, 0.0001]]);
   },
+  land(context, out, start, strength) { // two feet come down. strength: 1 = Haddad
+    tone(context, out, start, "sine", [mixed(150, 72, strength), mixed(70, 28, strength)], [[0.004, 0.85 * strength], [0.12 + 0.4 * strength, 0.0001]]);
+    air(context, out, start, "lowpass", [mixed(1500, 1100, strength), 110], 0.8, [[0.003, 0.7 * strength], [0.1 + 0.3 * strength, 0.0001]]);
+  },
+  alarm(context, out, start) { // two tones, three times
+    for (let i = 0; i < 6; i++) tone(context, out, start + i * 0.27, "square", i % 2 ? [555, 555] : [740, 740], [[0.015, 0.11], [0.22, 0.11], [0.25, 0.0001]]);
+  },
+  slam(context, out, start) { // a gate of two tons lands
+    air(context, out, start, "lowpass", [6000, 110], 0.8, [[0.002, 1], [0.12, 0.5], [1, 0.0001]]);
+    tone(context, out, start, "sine", [105, 30], [[0.004, 0.8], [0.7, 0.0001]]);
+    tone(context, out, start, "triangle", [230, 70], [[0.003, 0.6], [0.3, 0.0001]]);
+    clink(context, out, start + 0.01, 260, 0.5, 1.1);
+    clink(context, out, start + 0.13, 410, 0.25, 0.6);
+  },
+  hiss(context, out, start) { // a blast of steam throws him back
+    air(context, out, start, "highpass", [1500, 5200], 0.5, [[0.02, 0.7], [0.6, 0.0001]]);
+    tone(context, out, start, "triangle", [190, 70], [[0.004, 0.4], [0.16, 0.0001]]);
+  },
+  valve(context, out, start) { // a rusty wheel turns, and the pressure falls
+    for (let i = 0; i < 5; i++) clink(context, out, start + i * 0.19, 300 + 45 * i, 0.4, 0.16);
+    for (const [pitch, late] of [[210, 0.05], [260, 0.4]]) tone(context, out, start + late, "sawtooth", [pitch, pitch * 1.3], [[0.1, 0.07], [0.45, 0.0001]]);
+    air(context, out, start, "bandpass", [4200, 420], 0.6, [[0.05, 0.7], [1.5, 0.0001]]);
+  },
+  lever(context, out, start) {
+    clink(context, out, start, 620, 0.5, 0.2);
+    tone(context, out, start, "square", [150, 75], [[0.002, 0.4], [0.09, 0.0001]]);
+  },
+  motor(context, out, start) { // the steel gate goes up
+    for (const detune of [-9, 8]) tone(context, out, start, "sawtooth", [58, 74], [[0.2, 0.12], [2.45, 0.12], [2.75, 0.0001]], detune);
+    for (const detune of [-6, 7]) tone(context, out, start, "triangle", [176, 224], [[0.2, 0.09], [2.45, 0.09], [2.75, 0.0001]], detune);
+    for (let i = 0; i < 9; i++) clink(context, out, start + 0.15 + i * 0.28, 380 + Math.random() * 140, 0.16, 0.08);
+  },
   ding(context, out, start, hard) {
     for (const [note, late] of [[1318, 0], [1760, 0.09], [2637, 0.18]]) tone(context, out, start + late, "sine", [note, note * 0.999], [[0.004, 0.2 * hard], [0.5, 0.0001]]);
   },
@@ -196,6 +229,30 @@ export class Sound {
     }
     const wake = () => this.wake();
     for (const kind of ["pointerdown", "pointerup", "touchend", "keydown"]) addEventListener(kind, wake, { passive: true, capture: true });
+    // Nothing goes on hissing while the page is in the back
+    document.addEventListener("visibilitychange", () => this.context && (document.hidden ? this.context.suspend().catch(() => {}) : wake()));
+  }
+
+  // The steam: one noise that goes on, louder the nearer the player is. much: 0 to 1
+  steam(much) {
+    if (this.off || this.context?.state !== "running") return;
+    if (!this.hissing) {
+      if (much < 0.01) return;
+      const { context } = this, source = context.createBufferSource(), band = context.createBiquadFilter(), gain = context.createGain();
+      source.buffer = noiseOf(context);
+      source.loop = true;
+      band.type = "bandpass";
+      band.frequency.value = 3000;
+      band.Q.value = 0.5;
+      gain.gain.value = 0;
+      source.connect(band).connect(gain).connect(this.room.into);
+      source.start();
+      this.hissing = { gain, much: 0 };
+    }
+    if (Math.abs(this.hissing.much - much) < 0.01 && much) return;
+    if (this.hissing.much === much) return;
+    this.hissing.much = much;
+    this.hissing.gain.gain.setTargetAtTime(0.22 * much, this.context.currentTime, 0.08);
   }
 
   // Called by every touch and key. The first one starts it, later ones wake it up again after a phone call or another app

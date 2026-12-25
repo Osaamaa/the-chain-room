@@ -119,7 +119,7 @@ export class Captive {
   duck() {
     const { position } = this.player;
     let low = 1.8;
-    if (this.player.form === "hero") for (const { rope } of this.locks) for (let i = rope.below + 1; i <= rope.last; i++) {
+    if (this.player.form === "hero" && !this.over) for (const { rope } of this.locks) for (let i = rope.below + 1; i <= rope.last; i++) {
       const p = rope.points[i], y = p.y - position.y;
       if (y > 1.15 && y < low && Math.abs(p.x - position.x) < 0.5 && Math.abs(p.z - position.z) < 0.5 && Math.hypot(p.x - position.x, p.z - position.z) < 0.5) low = y;
     }
@@ -163,7 +163,7 @@ export class Captive {
   // One line that says what to do next
   get task() {
     const { mode, key, open } = this;
-    if (mode === "done") return this.dress.opening ? "" : "Transform and break the cracked wall";
+    if (mode === "done") return this.dress.opening ? "" : this.player.form === "haddad" ? "Break the cracked wall" : "Transform and break the cracked wall";
     if (mode === "free") return "Hold out the watch to him";
     if (mode === "tearing") return "Stand back";
     return key.state === "taken" ? `Open the locks on the walls  ${open}/4` : key.state === "dropped" ? "Pick up the key" : "Find the key to his chains";
@@ -268,6 +268,12 @@ export class Captive {
     this.game.showForm();
   }
 
+  // Nobody comes back to this room: nothing of it is drawn or worked out any more
+  close() {
+    this.over = true;
+    for (const thing of [this.chains.links, this.chains.shadows, this.cuffs, this.eyes, this.bodies, this.shackles, this.key.mesh, this.key.glint, this.flare]) thing.visible = false;
+  }
+
   // The cuff opens and stays at the end of its chain
   unhand(lock) {
     const { cuff, rope } = lock;
@@ -326,7 +332,7 @@ export class Captive {
     beast.position.addScaledVector(beast.velocity, dt);
     this.leash(dt);
     this.pushOut(beast.position, form, this.own);
-    beast.position.y = this.groundUnder(beast.position, this.own);
+    beast.position.y = this.groundUnder(beast.position);
     const left = this.turnTo(beast, yaw, dt, form.spin * much, haddad.feet);
     this.place(dt, 0, false, (seconds) => ({ x: beast.position.x + beast.velocity.x * Math.min(seconds, 0.3), z: beast.position.z + beast.velocity.z * Math.min(seconds, 0.3), yaw: beast.turn }), { aim: beast.turn + left, spin: beast.spin, pace: form.pace, gaze: this.gaze, shuffle: true });
   }
@@ -479,7 +485,7 @@ export class Captive {
     const { x, z } = beast.position, wish = this.wish, left = this.drive(beast, wish, dt, form);
     beast.position.addScaledVector(beast.velocity, dt);
     this.pushOut(beast.position, form, this.own);
-    beast.position.y = this.groundUnder(beast.position, this.own);
+    beast.position.y = this.groundUnder(beast.position);
     this.place(dt, dt ? Math.hypot(beast.position.x - x, beast.position.z - z) / dt : 0, true, (seconds) => this.game.later(seconds, beast, wish, form, this.own), { aim: beast.turn + left, spin: beast.spin, pace: form.pace, gaze: towards });
   }
 

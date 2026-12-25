@@ -282,7 +282,8 @@ level(shell, "ceiling", -5.5, 5.5, -7.5, hole[2], 5, -Z)
 level(shell, "ceiling", -5.5, hole[0], hole[2], hole[3], 5, -Z)
 level(shell, "ceiling", hole[1], 5.5, hole[2], hole[3], 5, -Z)
 flat(shell, "exit_left", [(-3.1, 7.5, 0), (-3.1, 10.8, 0), (-3.1, 10.8, 4.2), (-3.1, 7.5, 4.2)], X)
-flat(shell, "exit_right", [(2.1, 7.5, 0), (2.1, 10.8, 0), (2.1, 10.8, 4.2), (2.1, 7.5, 4.2)], -X)
+flat(shell, "exit_right", [(2.1, 7.5, 0), (2.1, 7.8, 0), (2.1, 7.8, 4.2), (2.1, 7.5, 4.2)], -X)  # the rest of this side is open: there the corridor begins
+flat(shell, "exit_right", [(2.1, 7.8, 3.4), (2.1, 10.8, 3.4), (2.1, 10.8, 4.2), (2.1, 7.8, 4.2)], -X)
 level(shell, "exit_top", -3.1, 2.1, 7.5, 10.8, 4.2, -Z)
 upright("exit_end", -3.1, 2.1, 0, 4.2, 10.8, -Y)
 for low, high in (((-0.95, -7.5, 0), (-0.8, -7.42, 2.55)), ((0.8, -7.5, 0), (0.95, -7.42, 2.55)), ((-0.8, -7.5, 2.4), (0.8, -7.42, 2.55))):

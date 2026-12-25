@@ -1,0 +1,6 @@
+{
+  "note": "The cameras the grey pictures were taken with, in the metres of the game (three.js: x, height, -y of the plan). fov = up and down, in degrees. The finished corridor is compared with the painted pictures from these places.",
+  "size": [1536, 864],
+  "corridor_1": { "eye": [1.25, 1.65, -9.3], "at": [12.4, 1.5, -9.75], "fov": 60, "taken_with": "all lamps white, no steam, the first gate not drawn" },
+  "corridor_2": { "eye": [12.9, 1.7, -10.55], "at": [17.4, 1.35, -9.0], "fov": 68, "taken_with": "all lamps white" }
+}
