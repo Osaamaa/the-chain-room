@@ -22,13 +22,27 @@ const PASSES = [0.5, 0.28]; // share of its way through the air from which on a 
 const APART = 0.13; // metres between the ankles when one goes past the other, as in his run
 const NEXT = 0.045, WIDE = 0.3; // metres an ankle stays on its own side of the middle of the body: at least, at most
 const ROUNDS = [0.55, 2.7]; // on a bend he takes quick short steps: rounds of left and right for every radian he turns, and the most of them a second
+const KICKS = 0.2; // share of the length of his leg: near a step his heel does not fly up as high as in the open, or the knee has nowhere to go
+// All these metres are for legs like the ones of the hero. girth in FORMS (main.js) makes them wider for a big body, cadence his steps slower
 const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0);
 const p2 = new THREE.Vector2(), p3 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), out = new THREE.Vector3();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), turn = new THREE.Quaternion();
 
+// The turn that takes a bone from one direction to another, and the axis its joint bends around along with it
+const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+function swing(q, from, hinge, to, axis) {
+  for (const [m, way, side] of [[m1, from, hinge], [m2, to, axis]]) {
+    way.normalize();
+    const third = new THREE.Vector3().crossVectors(way, side).normalize();
+    m.makeBasis(way, new THREE.Vector3().crossVectors(third, way), third);
+  }
+  return q.setFromRotationMatrix(m2.multiply(m1.transpose()));
+}
+
 export class Feet {
   constructor(creature, model) {
     this.creature = creature;
+    this.girth = this.cadence = 1;
     const bone = (name) => model.getObjectByName(`mixamorig${name}`);
     this.both = ["Left", "Right"].map((side) => {
       const bones = [bone(`${side}UpLeg`), bone(`${side}Leg`), bone(`${side}Foot`), bone(`${side}ToeBase`)];
@@ -120,9 +134,9 @@ export class Feet {
     const c = Math.cos(yaw), s = Math.sin(yaw), moves = this.both.filter((f) => f.mode === "air").length;
     this.both.forEach((f, k) => {
       if (f.mode !== "air") return;
-      const other = this.both[1 - k], side = f.side === "Right" ? 1 : -1, knee = this.knee(other, yaw);
+      const other = this.both[1 - k], side = f.side === "Right" ? 1 : -1, knee = this.knee(other, yaw), far = APART * this.girth;
       let most = 0;
-      for (const [p, y, room] of [[f.target, f.target.y, APART], [v3.copy(f.at).add(f.late), f.at.y + f.low, APART - 0.02]]) { // the ankle and the ball of the foot, each at its own height
+      for (const [p, y, room] of [[f.target, f.target.y, far], [v3.copy(f.at).add(f.late), f.at.y + f.low, far - 0.02]]) { // the ankle and the ball of the foot, each at its own height
         const t = clamp((y - other.target.y) / Math.max(0.05, knee.y - other.target.y)), dx = p.x - mix(other.target.x, knee.x, t), dz = p.z - mix(other.target.z, knee.z, t);
         most = Math.max(most, Math.min(room, room + 0.05 - Math.abs(dx * s + dz * c)) - side * (dx * c - dz * s));
       }
@@ -139,7 +153,7 @@ export class Feet {
       if (f.mode !== "air" && f.mode !== "down") continue;
       const side = f.side === "Right" ? 1 : -1, dx = f.target.x - this.x, dz = f.target.z - this.z;
       const across = side * (dx * c - dz * s), ahead = -(dx * s + dz * c), front = mix(f.walk.front, f.run.front, hurry) * short, behind = mix(f.walk.behind, f.run.behind, hurry) * short;
-      const a = Math.max(NEXT, Math.min(WIDE, across)) - across, b = Math.max(behind, Math.min(front, ahead)) - ahead;
+      const a = Math.max(NEXT * this.girth, Math.min(WIDE * this.girth, across)) - across, b = Math.max(behind, Math.min(front, ahead)) - ahead;
       if (Math.abs(a) + Math.abs(b) < 1e-4) continue;
       v1.set(side * a * c - b * s, 0, -side * a * s - b * c);
       if (f.mode === "down") {
@@ -171,7 +185,7 @@ export class Feet {
   // stands: he stands on it now. Well behind him or in front of him it may come under the middle, as in any run: there the other leg is far away
   own(f, at, shoe, x, z, yaw, { things = [], most = 9, stands = false } = {}) {
     const c = Math.cos(yaw), s = Math.sin(yaw), side = f.side === "Right" ? 1 : -1, ball = side * ((at.x - x) * c - (at.z - z) * s), along = Math.abs((at.x - x) * s + (at.z - z) * c);
-    const short = Math.min(most, stands ? OWN - Math.min(0.12, 0.4 * Math.max(0, along - 0.1)) - ball : OWN - Math.min(ball, ball + side * f.shoe * Math.sin(shoe + f.way - yaw)));
+    const mine = OWN * this.girth, short = Math.min(most, stands ? mine - Math.min(0.12, 0.4 * Math.max(0, along - 0.1)) - ball : mine - Math.min(ball, ball + side * f.shoe * Math.sin(shoe + f.way - yaw)));
     if (short <= 0) return 0;
     const px = at.x + side * short * c, pz = at.z - side * short * s;
     if (things.some((thing) => !thing.thin && this.gap(f, thing, px, pz, shoe) < Math.min(0, this.gap(f, thing, at.x, at.z, shoe)))) return 0; // not into a step
@@ -182,7 +196,7 @@ export class Feet {
   // Half-way through the air a foot goes past the leg he stands on, on its own side of the body. body: where he is then. k: 0 to 1, how much of a change is taken over now
   beside(f, { x, z, yaw }, k) {
     const c = Math.cos(yaw), s = Math.sin(yaw), side = f.side === "Right" ? 1 : -1, mx = (f.from.x + f.goal.x) / 2 - x, mz = (f.from.z + f.goal.z) / 2 - z, back = mx * s + mz * c;
-    const short = Math.max(0, PASS - side * (mx * c - mz * s)), pull = (Math.max(-0.3, Math.min(0.3, back)) - back) * Math.min(1, short / 0.1);
+    const short = Math.max(0, PASS * this.girth - side * (mx * c - mz * s)), pull = (Math.max(-0.3, Math.min(0.3, back)) - back) * Math.min(1, short / 0.1);
     f.via.lerp(v1.set(side * short * c + pull * s, 0, -side * short * s + pull * c), k);
   }
 
@@ -381,8 +395,8 @@ export class Feet {
   // starts: he is just setting off or coming to a stop. The clips would drag his feet over the floor then.
   // tempo: how fast his legs run (metres a second). On the way through a turn that is more than the speed he has left.
   // sink: metres the hips go down before a jump. first: see touch. soft: how stiff his knees are, 13 = as always.
-  place(dt, ground, { phase, hurry, rounds, walking, floor, later, aim, spin, pace, shuffle, starts, tempo = 0, keeps = Infinity, sink = 0, first = null, soft = 13 }) {
-    this.ground = ground;
+  place(dt, ground, { phase, hurry, rounds, walking, floor, later, aim, spin, pace, shuffle, starts, tempo = 0, keeps = Infinity, girth = 1, cadence = 1, sink = 0, first = null, soft = 13 }) {
+    Object.assign(this, { ground, girth, cadence });
     const { body } = this.creature, { x, z } = body.position, yaw = body.rotation.y;
     if (this.last && dt) {
       const k = 1 - Math.exp(-dt * 16);
@@ -395,7 +409,7 @@ export class Feet {
     this.sense = Math.sign(Math.abs(left) > 0.02 ? left : spin);
     const fast = Math.hypot(this.vx, this.vz), quick = Math.max(fast, tempo) > keeps, light = keeps < Infinity;
     if (Math.abs(left) < 1.75 || (this.brake && this.on && this.brake.mode !== "air")) this.brake = null; // the foot that stops him has landed
-    this.rush = this.brake && walking && fast > 0.8 ? 2.8 : light && walking ? Math.min(ROUNDS[1], ROUNDS[0] * Math.abs(spin)) : 0; // rounds a second: until then his legs hurry
+    this.rush = this.brake && walking && fast > 0.8 ? 2.8 * cadence : light && walking ? Math.min(ROUNDS[1] * cadence, ROUNDS[0] * Math.abs(spin)) : 0; // rounds a second: until then his legs hurry
     if (Math.abs(left) > 0.8 && !quick) walking = false; // he turns on the spot first: steps of a turn, not of a walk
     this.moving = walking && quick && this.turning > 0;
     for (const f of this.both) {
@@ -482,7 +496,7 @@ export class Feet {
           if (this.moving && !settle && !missed && f.u < middle) this.beside(f, later(((middle - f.u) / (1 - f.u)) * after), k2);
         }
         const lift = 0.05 * Math.sin(Math.PI * f.u);
-        this.carry(f, things, Math.min(1, f.u), f.yawTo, f.u >= 1 ? 0 : settle ? lift : Math.max(f.lift, (lift * this.turning) / 0.15));
+        this.carry(f, things, Math.min(1, f.u), f.yawTo, f.u >= 1 ? 0 : settle ? lift : Math.max(open ? f.lift : Math.min(f.lift, KICKS * f.long), (lift * this.turning) / 0.15));
         const far = v3.distanceTo(f.at), most = mix(8, 12, hurry) * dt;
         if (far > most && f.u < 1) f.late.addScaledVector(v3.sub(f.at), 1 - most / far), v3.add(f.at); // it changed its mind about the place: no jump, it swings there
         f.load = Math.max(0, f.load - dt * Math.max(1, rounds) * 7);
@@ -566,6 +580,7 @@ export class Feet {
     const line = ankle.clone().sub(hip).normalize(), pole = knee.clone().sub(hip);
     pole.addScaledVector(line, -pole.dot(line));
     (pole.x -= s * 0.04), (pole.z -= c * 0.04); // a straight leg has no direction of its own: forwards
+    const hinge = new THREE.Vector3().crossVectors(line, pole);
     if (f.off) {
       pole.normalize().applyAxisAngle(UP, f.off * 0.5);
       const yaw = Math.atan2(s, c) + f.off * 0.5, much = 2 * Math.min(1, Math.abs(f.off) / 0.3); // in a turn the knee looks where the hip and the shoe look
@@ -574,12 +589,15 @@ export class Feet {
     pole.addScaledVector(to, -pole.dot(to)).normalize();
     const cos = Math.max(-1, Math.min(1, (a * a + far * far - b * b) / (2 * a * far)));
     const bent = hip.clone().addScaledVector(to, a * cos).addScaledVector(pole, a * Math.sqrt(1 - cos * cos)), end = hip.clone().addScaledVector(to, far);
-    q1.setFromUnitVectors(knee.clone().sub(hip).normalize(), bent.clone().sub(hip).normalize());
-    q2.setFromUnitVectors(ankle.clone().sub(knee).applyQuaternion(q1).normalize(), end.sub(bent).normalize()).multiply(q1); // from here on, end is the way from the knee to the ankle
+    // Each half of the leg turns together with the axis of its knee. The shortest way from one direction to the other is not enough: from a heel that is
+    // kicked up behind to a foot in front it is half a round, and then the shin can spin round itself from one picture to the next
+    const axis = pole.cross(to).negate();
+    swing(q1, knee.clone().sub(hip), hinge, bent.clone().sub(hip), axis);
+    swing(q2, ankle.clone().sub(knee), hinge, end.sub(bent), axis); // from here on, end is the way from the knee to the ankle
+    end.normalize();
     const upper = thigh.getWorldQuaternion(new THREE.Quaternion()).premultiply(q1), lower = shin.getWorldQuaternion(new THREE.Quaternion()).premultiply(q2);
     if (f.off) {
-      upper.premultiply(turn.setFromAxisAngle(v1.copy(hip).sub(bent).normalize(), f.off * 0.5));
-      lower.premultiply(turn.setFromAxisAngle(v1.copy(end).negate(), f.off * 0.75));
+      lower.premultiply(turn.setFromAxisAngle(v1.copy(end).negate(), f.off * 0.25));
     }
     thigh.quaternion.copy(thigh.parent.getWorldQuaternion(q3).invert()).multiply(upper);
     shin.quaternion.copy(upper).invert().multiply(lower);

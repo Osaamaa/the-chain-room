@@ -13,6 +13,15 @@ const COLOURS = [WHITE, WHITE, [0.16, 0.45, 1], [0.78, 0.96, 0.98]]; // of the f
 const LATER = 1500; // milliseconds after the start of the game: then the finished look begins to load
 const WARNING = 0.35, FALL = 11, RISE = 1.25; // the gates: seconds of alarm before the first one falls, metres a second in every second, and metres a second
 const PULL = { long: 1.3, from: 0.42, gate: 0.8, back: -0.12, down: 0.95 }; // the lever: seconds, and how far it leans before and after (radians)
+// The wheel that shuts the steam. Both hands hold it, one on each side. pulls: [from, to, degrees], seconds; between them the hands go back for
+// the next one. stuck: the share of the first pull in which nothing moves yet. grip: seconds until they hold it, high: how far above the middle
+// of the wheel a hand begins (degrees), off: from the rim back to the wrist (metres), away: how far he stands from it, bow: how far he leans over, close: how far the fingers bend
+const TURN = {
+  haddad: { grip: 0.6, high: 38, pulls: [[0.65, 2.0, 76], [2.35, 3.05, 76], [3.4, 4.05, 76]], stuck: 0.45, long: 4.7, off: 0.24, wide: 0.02, away: 1.27, near: 2.5, bow: 0.3, close: 0.6 },
+  hero: { grip: 0.4, high: 38, pulls: [[0.45, 1.05, 4], [1.2, 1.95, 5]], stuck: 0, long: 2.5, off: 0.07, wide: 0.01, away: 0.36, near: 1.4, bow: 0.12, close: 0.75 },
+};
+const PALM = 1.1; // radians: the thumbs point up, like on the wheel of a car
+const VIEW = { yaw: -2.2, pitch: -0.2 }; // from where one sees both hands: behind his right shoulder
 const v = new THREE.Vector3(), w = new THREE.Vector3(), out = new THREE.Vector3();
 
 export class Corridor extends GreyPlace {
@@ -20,7 +29,7 @@ export class Corridor extends GreyPlace {
     return new THREE.FileLoader().setResponseType("json").loadAsync(new URL("../parts/lab_corridor.parts.json", import.meta.url).href);
   }
 
-  // game: { scene, dress, player, hero, sound, calm, blockers, grounds, addSolid, say, throwHero, lookAt, shake, leaveFirstRoom }
+  // game: { scene, dress, player, hero, sound, calm, blockers, grounds, addSolid, say, throwHero, lookAt, lookFrom, shake, leaveFirstRoom }
   constructor(plan, game) {
     super(plan, game, COLOURS);
     Object.assign(this, { shut: false, falling: 0, steam: 1, steamOn: true, watch: 0, broken: false, done: false });
@@ -112,7 +121,7 @@ export class Corridor extends GreyPlace {
     // The pipe that goes up stands right above it. Haddad's fist comes down from above and can meet that one first, which is just as good
     this.valves = [this.valve, [...this.mine].find((s) => s.object.name === "steam_pipe_up")];
     this.valves[1].role = "valve";
-    this.spin = 0;
+    Object.assign(this, { across, turned: 0, turning: null }); // turned: how far it is shut, 0 to 1
   }
 
   makeLever() {
@@ -213,7 +222,9 @@ void main() {
 
   offer() {
     const { player, plan, steel } = this, { x, z } = player.position;
-    if (!this.group.visible || player.form !== "hero" || player.busy || player.thrown) return null;
+    if (!this.group.visible || player.busy || player.goes || player.thrown) return null;
+    if (this.steamOn && Math.hypot(x - plan.valve.wheel_at[0], z + plan.valve.wheel_at[1]) < (TURN[player.form]?.near ?? 0)) return { kind: "wheel", text: "Turn the wheel" };
+    if (player.form !== "hero") return null;
     if (!steel.goal && Math.hypot(x - plan.lever.at[0], z + plan.lever.at[1]) < 1.25) return { kind: "lever", text: "Pull the lever" };
     if (!this.shut && Math.hypot(x - plan.hatch.at[0], z + plan.hatch.at[1]) < 1) return { kind: "hatch", text: "Climb the ladder" };
     return null;
@@ -233,6 +244,7 @@ void main() {
   use() {
     const offer = this.offer(), { player, hero, sound } = this;
     if (!offer) return false;
+    if (offer.kind === "wheel") return this.turnWheel();
     if (offer.kind === "hatch") {
       sound.play("rattle");
       this.answer("The hatch is locked from above. There must be another way out.");
@@ -247,8 +259,7 @@ void main() {
   struck(solid, form) {
     if (this.valves.includes(solid)) {
       if (!this.steamOn) return false;
-      if (form === "hero") this.answer("The wheel is stuck. This needs much more power.");
-      else this.shutValve();
+      this.answer("Hitting it will not help. Hold the wheel and turn it.");
       return true;
     }
     if (solid !== this.steel.solid && solid !== this.lockdown.solid) return false;
@@ -273,10 +284,68 @@ void main() {
   }
 
   // ---------------------------------------------------------------- what happens here
+  // He goes up to the wheel, takes it in both hands and turns it. The hero tries, and it does not move
+  turnWheel() {
+    const { player, plan, wheel } = this, form = player.form, how = TURN[form], body = this[form];
+    if (!how || player.busy || player.goes || !this.steamOn) return false;
+    const stand = new THREE.Vector3(wheel.position.x, 0, -(plan.valve.max[1] + how.away)), aim = Math.PI, all = how.pulls.reduce((sum, [, , much]) => sum + much, 0);
+    player.goal = null;
+    player.goes = { to: stand, aim, left: 2.2, free: false, then: () => {
+      const last = how.pulls.at(-1)[1], busy = (player.busy = { time: 0, long: how.long, at: wheel.position, stand, aim, when: last, then: () => (form === "hero" ? this.answer("The wheel is stuck. This needs much more power.") : this.shutValve()) });
+      player.aim = aim;
+      this.turning = { busy, how, body, all, form, pull: -1, lift: 0, hands: [new THREE.Vector3(), new THREE.Vector3()] };
+      body.hands = (arm) => {
+        if (player.busy !== busy) return null;
+        const much = smooth(busy.time / how.grip) * (1 - smooth((busy.time - last - 0.12) / 0.45)), shut = much * (1 - 0.8 * this.turning.lift);
+        return { at: this.turning.hands[arm.side === "Left" ? 1 : 0], much, grip: how.close * shut, roll: PALM * much };
+      };
+    } };
+    return true;
+  }
+
+  // Every picture while he turns it: how far the wheel is, and where his wrists are
+  followHands(dt) {
+    const { busy, how, body, all, form, hands } = this.turning, { player, wheel, across, sound } = this, t = busy.time, over = player.busy !== busy;
+    let round = 0, held = how.high, lift = 0, effort = 0, pull = -1; // round: degrees the wheel has gone, held: degrees from the middle up to the right hand
+    how.pulls.forEach(([from, to, much], i) => {
+      const k = Math.max(0, Math.min(1, (t - from) / (to - from))), stuck = i ? 0 : how.stuck;
+      let gone = smooth((k - stuck) / (1 - stuck)); // at first it does not move at all, then it gives in
+      if (stuck) gone = gone * 0.96 + 0.04 * smooth(k / stuck);
+      if (form === "hero") gone = smooth(k * 4) * (1 - smooth((k - 0.7) / 0.3)) * (0.8 + 0.2 * Math.sin(t * 38)); // it gives a little and springs back
+      round += much * gone;
+      if (t >= from) held = how.high - much * gone, (pull = i);
+      if (k > 0 && k < 1) effort = Math.sin(Math.PI * Math.min(1, k * 1.15));
+      const next = how.pulls[i + 1]?.[0];
+      if (next && t > to && t < next) { // the hands let go and go back for the next pull
+        const back = (t - to) / (next - to);
+        held = how.high - much * gone * (1 - smooth(back)), (lift = Math.sin(Math.PI * back));
+      }
+    });
+    if (pull !== this.turning.pull && pull >= 0) {
+      const [from, to] = how.pulls[pull];
+      sound.play("creak", 0, to - from), sound.play("strain", 0, 0.6);
+      if (form === "haddad") sound.play("growl", 0.05, pull ? 0.5 : 0.9);
+    }
+    Object.assign(this.turning, { pull, lift });
+    wheel.rotation.z = THREE.MathUtils.degToRad(round); // seen from in front of it: like a clock
+    if (form === "haddad") {
+      this.turned = Math.min(1, round / all);
+      if (effort && !this.calm.matches) this.shake(0.12 * effort * (pull ? 0.6 : 1));
+    }
+    // He looks at the wall, so his right hand is at the smaller x
+    const r = across / 2 + how.wide + 0.1 * lift * (form === "haddad" ? 1 : 0.5), a = THREE.MathUtils.degToRad(held), far = how.off + 0.16 * lift * (form === "haddad" ? 1 : 0.4);
+    hands.forEach((hand, left) => hand.copy(wheel.position).add(v.set((left ? 1 : -1) * r * Math.cos(a), (left ? -1 : 1) * r * Math.sin(a), -far)));
+    const much = smooth(t / how.grip) * (1 - smooth((t - how.pulls.at(-1)[1]) / 0.5));
+    body.bow = over ? 0 : much * (how.bow + 0.1 * effort);
+    player.aim = Math.PI - 0.13 * effort * much; // his shoulders go with it
+    if (t < how.pulls.at(-1)[1]) this.lookFrom(VIEW.yaw, VIEW.pitch, dt);
+    if (over) (this.turning = null), (body.hands = null);
+  }
+
   shutValve() {
     this.steamOn = false;
+    this.turned = 1;
     for (const solid of this.valves) solid.role = null;
-    this.spin = 1.1;
     this.sound.play("valve");
     this.answer("The steam is off. Now somebody small could get through that little door.", 4.5);
   }
@@ -341,7 +410,8 @@ void main() {
     if (this.watch > 0) (this.watch -= dt), this.lookAt(w.set(steel.solid.box.min.x, 1.4, -9.7), dt);
 
     // The steam. It throws the hero back to the side he came from
-    this.steam = Math.max(0, Math.min(1, this.steam + (this.steamOn ? dt : -dt / 1.4)));
+    const most = this.steamOn ? 1 - 0.6 * this.turned : 0; // less with every pull on the wheel
+    this.steam = this.steam < most ? Math.min(most, this.steam + dt) : Math.max(most, this.steam - dt / 1.4);
     if (this.hot(player.position)) {
       if (haddad) this.once("The steam does not even hurt him.", 3);
       else if (!player.thrown) {
@@ -350,7 +420,7 @@ void main() {
         if (player.thrown) sound.play("hiss"), this.tell("Too hot for you! Haddad's skin can take it.", 3.5);
       }
     }
-    if (this.spin > 0) (this.spin = Math.max(0, this.spin - dt)), (this.wheel.rotation.z = -9 * smooth(this.spin / 1.1));
+    if (this.turning) this.followHands(dt);
 
     // The lever goes down with his hand
     if (this.pull) {

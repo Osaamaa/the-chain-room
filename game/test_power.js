@@ -70,7 +70,7 @@ export function rescue({ seed = 1, dt = 1 / 60, order = [0, 1, 2], careless = fa
   let t = 0, last = told(), task = null, eye = game.eye.clone(), body = player.form;
   const note = (what) => out.log.push(`${t.toFixed(1)} s ${what}`), wrong = (what) => out.bad.length < 12 && out.bad.push(`${t.toFixed(1)} s ${what}`);
   const tick = () => {
-    step(dt);
+    step(dt * game.wheel.pace), game.followWheel(dt);
     t += dt;
     if (told() !== last) note(`says: ${(last = told())}`);
     if (power.task !== task) note(`task: ${(task = power.task)}`);
@@ -100,10 +100,9 @@ export function rescue({ seed = 1, dt = 1 / 60, order = [0, 1, 2], careless = fa
   const turn = (yaw, seconds = 0.6) => { for (let i = 0; i < seconds / dt; i++) (look.yaw += eyes(yaw)), tick(); };
   const change = (to) => {
     if (player.form === to) return;
-    if (player.form !== "hero" && to !== "hero") change("hero");
-    if (to !== "hero" && player.choice !== to) game.choose(to);
     until(() => !player.stun && !player.thrown, 3, "free to change");
-    game.transform();
+    if (to === "hero") game.transform();
+    else game.pick(to), tick(); // also straight from one monster to the other
     if (!game.change.on) return wrong(`no change to ${to} at ${player.position.x.toFixed(2)}, ${player.position.z.toFixed(2)}: ${told()}`);
     until(() => player.form === to && !game.change.on, 4, `change to ${to}`);
     wait(0.3);
@@ -159,8 +158,22 @@ export function rescue({ seed = 1, dt = 1 / 60, order = [0, 1, 2], careless = fa
   if (power.offer()?.kind !== "give") wrong("no offer at the monster");
   game.use();
   until(() => power.met, 8, "he is in the watch");
-  wait(1.2);
-  change("saeq");
+  // Two monsters now: the wheel comes out by itself and offers both, and the keys bring it back. Early: he presses E at once, as people do
+  const { wheel } = game, both = (when) => {
+    const names = wheel.shown.map((one) => one.name).join(" ");
+    if (!wheel.on || names !== "haddad saeq") wrong(`${when}: the wheel ${wheel.on ? `offers ${names}` : "is not out"}`);
+  };
+  const press = (code) => { for (const kind of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(kind, { code, bubbles: true })); };
+  if (seed % 2) press("KeyE");
+  until(() => wheel.on, 3, "the wheel comes out by itself");
+  wait(0.5), both("a new monster");
+  wheel.take("haddad");
+  until(() => player.form === "haddad" && !game.change.on, 5, "Haddad out of the wheel");
+  wait(0.4);
+  for (const code of ["KeyQ", "KeyE"]) press(code), wait(0.5), both(code), press(code), wait(0.5), wheel.on ? wrong(`${code} does not close it`) : 0;
+  press("KeyE"), wait(0.5), both("before Saeq"), wheel.take("saeq");
+  until(() => player.form === "saeq" && !game.change.on, 5, "Saeq out of the wheel");
+  wait(0.3);
   go(31.5, -11, 0.4), go(32.6, -10.2 + some(0.5), 0.3);
   turn(RIGHT);
   for (let n = 0; n < 3 && !power.exit.goal; n++) game.hit(), wait(1);
@@ -187,10 +200,12 @@ export function wander(steps = 6000, seed = 1, stage = 0, form = "hero") {
     look.pitch = Math.max(-1.1, Math.min(0.55, look.pitch + (chance() - 0.5) * 0.08));
     if (chance() < 0.006) game.hit();
     if (chance() < 0.005) game.transform();
-    if (chance() < 0.005) game.choose();
+    if (chance() < 0.005) game.pick(chance() < 0.5 ? "haddad" : "saeq");
+    if (chance() < 0.004) game.openWatch(); // and with the wheel, while everything goes on slowly
+    if (game.wheel.on && chance() < 0.05) chance() < 0.3 ? game.wheel.close() : game.wheel.take(["hero", "haddad", "saeq"][Math.floor(chance() * 3)]);
     if (chance() < 0.01) game.use();
     if (chance() < 0.012) game.jump(), out.jumps++;
-    step(dt);
+    step(dt * game.wheel.pace), game.followWheel(dt);
     if (was !== player.form) out.changes++;
     else out.fastest_eye = Math.max(out.fastest_eye, game.eye.distanceTo(eye) / dt);
     eye.copy(game.eye);
@@ -200,6 +215,7 @@ export function wander(steps = 6000, seed = 1, stage = 0, form = "hero") {
     out.time[player.form] = (out.time[player.form] ?? 0) + 1;
     faults((what) => ((out.bad[what] = (out.bad[what] ?? 0) + 1), out.first.length < 6 && out.first.push([i, what, +player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)])));
   }
+  game.wheel.close(), game.followWheel(1);
   still();
   return { ...out, fastest_eye: +out.fastest_eye.toFixed(1), at_end: { off: power.off, mode: power.mode, exit: power.exit.goal > 0 } };
 }

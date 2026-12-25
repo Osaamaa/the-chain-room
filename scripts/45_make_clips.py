@@ -366,6 +366,8 @@ for key in only or [k for k in MAKERS if k in C]:
         step = np.diff(np.concatenate([P[-2:-1], P, P[1:2]]), axis=0)
         jump = np.linalg.norm(np.diff(step, axis=0), axis=2).max(1)  # frame 0 comes first and last
         check(f"{key}: loop seam", f"{1000 * seam:.2f} mm apart, change of speed at the seam {1000 * jump[0]:.1f} mm a frame, elsewhere up to {1000 * jump[1:-1].max():.1f}", seam < 1e-4 and jump[0] <= jump[1:-1].max() * 1.05)
+        # one frame in which a leg flips over (ankle too close to the hip) hides from every other check
+        check(f"{key}: no sudden frame", f"the most sudden frame is {jump.max() / np.median(jump):.1f} times the usual one, frame {int(jump.argmax())}", jump.max() < 4 * np.median(jump))
     else:
         ends = [np.linalg.norm(P[i] - skin.follow(as_pose(rig, *first_pose)), axis=1).max() for i in (0, -1)]
         check(f"{key}: starts and ends where idle starts", f"{1000 * ends[0]:.2f} and {1000 * ends[1]:.2f} mm off", max(ends) < 1e-4)

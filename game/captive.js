@@ -252,7 +252,7 @@ export class Captive {
   taken() {
     this.done();
     this.hero.letGo();
-    this.say("Haddad is in your watch. Press Q or Change to become him.", 6);
+    this.say(document.body.classList.contains("touch") ? "Haddad is in your watch. Tap Change to become him." : "Haddad is in your watch. Press E to become him.", 6);
   }
 
   done() {

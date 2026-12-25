@@ -147,7 +147,9 @@ export function escape({ seed = 1, dt = 1 / 60, each = null } = {}) {
   change("haddad");
   go(11, -9.75, 0.2);
   turn(Math.PI + some(0.3), 0.8);
-  for (let n = 0; n < 3 && corridor.steamOn; n++) game.hit(), wait(1.4), note(`blow ${n + 1} at the valve`);
+  if (chance() < 0.5) game.hit();
+  else game.use();
+  until(() => !corridor.steamOn && !player.busy, 8, "he turns the wheel until the steam is off");
   if (corridor.steamOn) wrong("the steam is still on");
   turn(RIGHT, 1);
   game.hit();
@@ -268,7 +270,55 @@ export function scalded(times = 40, seed = 2, dt = 1 / 60) {
   return out;
 }
 
-// Blows of both bodies at the valve, the steel gate and the last door from many places: what does a blow do there?
+// Both bodies turn the wheel of the steam, from many places. How far his wrists are from where they should be on the rim (metres), how much the
+// body moves while he does it, and whether everything is let go afterwards. film: a Film that gets one picture every `every` pictures
+export function valve(form = "haddad", { times = 12, seed = 5, dt = 1 / 60, film = null, every = 22, from = null } = {}) {
+  goTo(1, form);
+  const chance = dice(seed), out = { form, times, done: 0, seconds: [], off_m: { Left: 0, Right: 0 }, moved_m: 0, not_reached: [], bad: {} }, wrist = new THREE.Vector3();
+  const note = (what) => (out.bad[what] = (out.bad[what] ?? 0) + 1);
+  for (let n = 0; n < times; n++) {
+    Object.assign(corridor, { steamOn: true, turned: 0, steam: 1 });
+    corridor.valves.forEach((s) => (s.role = "valve"));
+    const far = form === "hero" ? 0.75 : 1.5, x = from?.[0] ?? (form === "hero" ? 11.25 : 11) + (chance() - 0.5) * 0.8, z = from?.[1] ?? -8.35 - far - 0.4 * chance();
+    place(x, z, from?.[2] ?? Math.PI + (chance() - 0.5) * 1.2);
+    run(0.2, dt);
+    document.getElementById("say").textContent = "";
+    if (chance() < 0.5) game.hit();
+    else game.use();
+    if (!player.goes) {
+      out.not_reached.push([+x.toFixed(2), +z.toFixed(2)]);
+      continue;
+    }
+    const creature = game[form];
+    let began = null, stood = null;
+    for (let i = 0; i < 9 / dt && (player.goes || player.busy); i++) {
+      step(dt);
+      faults(note);
+      const { busy } = player, { turning } = corridor;
+      if (film && i % every === 0) film.shoot(`${busy ? busy.time.toFixed(2) : "-"}`);
+      if (film?.side && i % every === 0) {
+        const { visible } = corridor.cloud;
+        corridor.cloud.visible = false;
+        film.shoot("", ...film.side);
+        corridor.cloud.visible = visible;
+      }
+      if (!busy || !turning) continue;
+      began ??= i * dt;
+      stood ??= player.position.clone();
+      if (busy.time < 0.7 || busy.time > turning.how.pulls.at(-1)[1]) continue;
+      out.moved_m = Math.max(out.moved_m, stood.distanceTo(player.position));
+      for (const arm of creature.arms) out.off_m[arm.side] = Math.max(out.off_m[arm.side], +arm.hand.getWorldPosition(wrist).distanceTo(turning.hands[arm.side === "Left" ? 1 : 0]).toFixed(3));
+    }
+    out.seconds.push(+(began ?? -1).toFixed(2));
+    run(0.4, dt);
+    if (creature.hands || creature.bow > 0.02) note("he still holds it");
+    if (form === "hero" ? /stuck/.test(told()) && corridor.steamOn : !corridor.steamOn) out.done++;
+  }
+  (out.moved_m = +out.moved_m.toFixed(3));
+  return out;
+}
+
+// Blows of both bodies at the steel gate and the last door from many places: what does a blow do there?
 export function knocks(times = 30, seed = 3, dt = 1 / 60) {
   goTo(1, "haddad");
   const chance = dice(seed), out = {};
@@ -288,8 +338,6 @@ export function knocks(times = 30, seed = 3, dt = 1 / 60) {
     }
     row.missed = row.missed.slice(0, 6);
   };
-  at("valve", "haddad", 11, -9.8, Math.PI, () => !corridor.steamOn, () => ((corridor.steamOn = true), corridor.valves.forEach((s) => (s.role = "valve"))));
-  at("valve", "hero", 11.2, -9.0, Math.PI, () => /stuck/.test(told()), () => {});
   at("steel gate", "haddad", 10.9, -9.8, RIGHT, () => /Even he/.test(told()), () => {});
   at("steel gate", "hero", 11.9, -9.6, RIGHT, () => /No way/.test(told()), () => {});
   corridor.openGate(), run(4);

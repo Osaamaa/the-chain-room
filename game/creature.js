@@ -14,7 +14,7 @@ const DIAL_DOWN = 0.002; // metres the dial goes in when he pushes it (parts/her
 const PUSHED = 0.12, LET_GO = 0.2; // seconds after the push: the fingers rest on the dial until then, and have left it by then
 const smooth = (t) => t * t * (3 - 2 * t);
 const point = new THREE.Vector3(), shoulder = new THREE.Vector3(), line = new THREE.Vector3(), axis = new THREE.Vector3(), way = new THREE.Vector3();
-const above = new THREE.Quaternion(), bent = new THREE.Quaternion(), aside = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const above = new THREE.Quaternion(), bent = new THREE.Quaternion(), aside = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0);
 
 // The dial of the watch and its ten lamps are one piece. The first value of its picture coordinates says which point belongs to what (scripts/53).
 const LIT = new THREE.Color("#ffcc2e"), DARK = new THREE.Color("#101012");
@@ -90,7 +90,7 @@ export class Creature {
     this.arms = ["Left", "Right"].map((side) => {
       const upper = model.getObjectByName(`mixamorig${side}Arm`);
       const [fore, hand] = [`${side}ForeArm`, `${side}Hand`].map((name) => model.getObjectByName(`mixamorig${name}`));
-      return { side, upper, fore, hand, clipFore: fore.quaternion.clone(), tips: ["Middle", "Index", "Pinky"].map((finger) => model.getObjectByName(`mixamorig${side}Hand${finger}3`)), clip: upper.quaternion.clone(), push: new THREE.Vector3() };
+      return { side, upper, fore, hand, clipFore: fore.quaternion.clone(), tips: ["Middle", "Index", "Pinky"].map((finger) => model.getObjectByName(`mixamorig${side}Hand${finger}3`)), fingers: ["Index", "Middle", "Ring", "Pinky", "Thumb"].flatMap((finger) => [1, 2, 3].map((n) => ({ bone: model.getObjectByName(`mixamorig${side}Hand${finger}${n}`), clip: new THREE.Quaternion(), share: finger === "Thumb" ? 0.35 : 1 }))).filter(({ bone }) => bone), palm: hand.quaternion.clone(), closed: 0, clip: upper.quaternion.clone(), push: new THREE.Vector3() };
     });
     // The back bends for a low blow, and turns first when he turns: bow and look are the shares of each bone
     this.waist = Object.entries({ Spine: [1 / 3, 0.08], Spine1: [1 / 3, 0.1], Spine2: [1 / 3, 0.12], Neck: [0, 0.22], Head: [0, 0.22] }).map(([name, [bow, look]]) => ({ bone: model.getObjectByName(`mixamorig${name}`), bow, look })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
@@ -98,7 +98,7 @@ export class Creature {
     this.fold = Object.entries({ LeftUpLeg: -0.85, RightUpLeg: -0.65, LeftLeg: 0.6, RightLeg: 0.75, LeftArm: -0.95, RightArm: -0.8, LeftFoot: 0, RightFoot: 0 }).map(([name, much]) => ({ bone: model.getObjectByName(`mixamorig${name}`), much, kneel: KNEEL[name.replace(/Left|Right/, "")], arm: { LeftArm: 1, RightArm: -1 }[name] ?? 0 })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
     this.curl = 0; // how much of that is seen
     this.knees = 0; // 1 = he is on his knees: the shins lie behind him. lowest() says how far the body has to come down for it
-    this.hands = null; // (arm) => { at, much } or null: a place a wrist has to be at
+    this.hands = null; // (arm) => { at, much, grip, roll } or null: a place a wrist has to be at. grip: how far the fingers close (radians a joint), roll: how far the palm turns inwards
     this.mixer = new THREE.AnimationMixer(model);
     const action = (name) => animations.some((clip) => clip.name === name) && this.mixer.clipAction(animations.find((clip) => clip.name === name));
     [this.idle, this.walk, this.run, this.hit, this.press] = ["idle", "walk", "run", "hit", "press"].map(action);
@@ -222,6 +222,23 @@ export class Creature {
     fore.quaternion.copy(high).invert().multiply(low);
   }
 
+  // The hand closes around something, and the palm turns to it
+  close(arm, grip, roll) {
+    const { fore, hand, fingers, side } = arm, way = side === "Right" ? 1 : -1;
+    arm.closed = 1;
+    arm.palm.copy(hand.quaternion);
+    fore.quaternion.multiply(bent.setFromAxisAngle(UP, 0.4 * roll * way));
+    hand.quaternion.premultiply(bent.setFromAxisAngle(UP, 0.6 * roll * way));
+    for (const { bone, clip, share } of fingers) clip.copy(bone.quaternion), bone.quaternion.multiply(bent.setFromAxisAngle(SIDE, grip * share));
+  }
+
+  open(arm) {
+    if (!arm.closed) return;
+    arm.closed = 0;
+    arm.hand.quaternion.copy(arm.palm);
+    for (const { bone, clip } of arm.fingers) bone.quaternion.copy(clip);
+  }
+
   // Turn an arm at the shoulder until its fingers are out of the wall. wayOut(shoulder, tip) gives the way back out in metres, or null
   tuck(dt, wayOut) {
     const atTheDial = this.pressing && Math.abs(this.press.time - this.pressTime) < 0.2; // the two hands belong together
@@ -266,7 +283,7 @@ export class Creature {
     if (ground) this.body.position.y = this.feet.root ?? floor;
     if (this.hold > 0) return void (this.hold -= dt); // the short stop when a blow lands makes it feel heavy
     this.feet.release();
-    for (const arm of this.arms) arm.upper.quaternion.copy(arm.clip), arm.fore.quaternion.copy(arm.clipFore); // the clips continue from their own arms, not from the tucked ones
+    for (const arm of this.arms) arm.upper.quaternion.copy(arm.clip), arm.fore.quaternion.copy(arm.clipFore), this.open(arm); // the clips continue from their own arms, not from the tucked ones
     if (this.swinging && (this.hit.time > this.hit.getClip().duration - this.after || (wantsToWalk && this.hit.time > FREE_AFTER * this.hitTime))) this.swinging = false;
     this.blow = Math.max(0, Math.min(1, this.blow + (this.swinging ? dt / this.into : -dt / this.after)));
     if (this.stride < 0.02) this.walk.time = 0.3 * this.walk.getClip().duration; // start with one foot flat under the body
@@ -320,6 +337,7 @@ export class Creature {
       arm.clip.copy(arm.upper.quaternion), arm.clipFore.copy(arm.fore.quaternion);
       const place = this.hands?.(arm);
       if ((arm.held = Boolean(place) && place.much > 0)) this.grab(arm, place.at, place.much);
+      if (arm.held && place.grip) this.close(arm, place.grip, place.roll);
     }
     if (wayOut) this.tuck(dt, wayOut);
   }

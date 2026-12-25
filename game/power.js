@@ -26,7 +26,7 @@ export class PowerRoom extends GreyPlace {
     return new THREE.FileLoader().setResponseType("json").loadAsync(new URL("../parts/power_room.parts.json", import.meta.url).href);
   }
 
-  // game: what corridor.js gets, and { saeq, charged(much): how bright his lines are, form(): the numbers of the body the player has now, isClear, swallow(): the watch takes him }
+  // game: what corridor.js gets, and { saeq, pictures(): fetches what his skin looks like, charged(much): how bright his lines are, form(): the numbers of the body the player has now, isClear, swallow(): the watch takes him }
   constructor(plan, game) {
     super(plan, game, [WHITE, WHITE, WHITE, BLUE]);
     Object.assign(this, { mode: "waiting", since: 0, beat: 0, entered: false, off: 0, watch: 0, power: 0.75, taking: false, met: false, spark: null, sparked: false, done: false, hurt: 0, sinks: 0 });
@@ -42,6 +42,7 @@ export class PowerRoom extends GreyPlace {
 
   // The finished look takes the place of the grey boxes. It can come at any moment, also when the player is already in here
   async dressUp() {
+    for (const picture of await this.pictures()) this.dress.renderer.initTexture(picture), await new Promise((done) => setTimeout(done, 30)); // the monster, nobody has seen him before
     const looks = await PowerLook.load(this, this.borrow());
     await looks.warmUp(this.scene, new THREE.PerspectiveCamera());
     const { group, grey, plan, exit, tube } = this, { pieces } = looks, holder = (piece, place, ...more) => {
@@ -382,7 +383,7 @@ void main() {
   // The flash: he is in the watch
   taken() {
     this.keep();
-    this.answer(document.body.classList.contains("touch") ? "Saeq is in your watch! The small button chooses who you become." : "Saeq is in your watch! Press 1 for Haddad, 2 for Saeq, then Q.", 7);
+    this.answer(document.body.classList.contains("touch") ? "Saeq is in your watch! Tap Change and choose who you want to be." : "Saeq is in your watch! Press E and choose who you want to be.", 7);
   }
   // He belongs to the player now
   keep() {

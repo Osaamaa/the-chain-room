@@ -11,6 +11,7 @@ const LONG = { // seconds. swap: when the bodies change places. free: how long a
 };
 LONG.saeq = LONG.haddad;
 LONG.watch = LONG.first; // he stays who he is, only the monster goes
+const BIG = ["hero", "saeq", "haddad"]; // from small to big
 const FADE = 1.1; // seconds until the last light is gone
 const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
 
@@ -51,7 +52,7 @@ const additive = { transparent: true, depthWrite: false, blending: THREE.Additiv
 
 export class Change {
   constructor(scene, dress, renderer, calm, sound) {
-    Object.assign(this, { dress, renderer, calm, sound, heard: true, on: false, time: FADE + 9, swap: 0, free: 0, view: 0, scale: 1, first: false, swapped: true });
+    Object.assign(this, { dress, renderer, calm, sound, heard: true, on: false, time: FADE + 9, swap: 0, free: 0, view: 0, scale: 1, first: false, swapped: true, presses: true, grows: true });
     this.at = new THREE.Vector3(); // where the light comes from
     this.source = new THREE.Vector3(); // where the sparks come from
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
@@ -102,9 +103,10 @@ void main() {
   get live() { return this.on || this.since < FADE; }
 
   // to: the form he gets, or "watch": he stays the hero. first: the monster still stands in the room and goes into the watch
-  start(to, first, pressAt) {
-    const { swap, free } = LONG[first ? "first" : to];
-    Object.assign(this, { on: true, swapped: false, heard: false, time: 0, to, first, swap, free, pressAt: to === "hero" ? 0 : pressAt });
+  // from: who he is now. Only the hero pushes the dial: out of a monster the light starts in the chest, and it is quicker
+  start(to, first, pressAt, from = "hero") {
+    const { swap, free } = LONG[first ? "first" : from === "hero" ? to : "hero"];
+    Object.assign(this, { on: true, swapped: false, heard: false, time: 0, to, first, swap, free, presses: from === "hero", grows: BIG.indexOf(to) > BIG.indexOf(from), pressAt: from === "hero" ? pressAt : 0 });
   }
 
   stop() {
@@ -131,8 +133,8 @@ void main() {
     if (this.on && this.since > this.free) this.on = false;
     const s = this.since, c = this.charge;
     // The camera goes to the watch and back
-    const grows = this.to !== "hero", near = grows ? 0.5 : 0.8;
-    this.view = this.calm.matches ? 0 : (grows ? 1 : 0.6) * smooth(Math.min(this.time, this.swap) / near) * (1 - smooth(s / 0.75));
+    const { grows, presses } = this, near = presses ? 0.5 : 0.8;
+    this.view = this.calm.matches ? 0 : (presses ? 1 : 0.6) * smooth(Math.min(this.time, this.swap) / near) * (1 - smooth(s / 0.75));
     // The old body swells or shrinks into the light, the new one comes out of it a little too small or too big
     if (this.to === "watch") this.scale = 1;
     else if (s < 0) this.scale = 1 + (grows ? 0.12 : -0.22) * c ** 3;
@@ -155,7 +157,7 @@ void main() {
     let light, glare, size;
     if (s < 0) {
       now.heart.getWorldPosition(this.at);
-      now.glow.set(this.at, taken ? 0.08 + 0.2 * c : 0.1 + 2.1 * c ** 1.3 * (this.to === "hero" ? 1.4 : 1), c > 0 ? 0.6 + 2.6 * c ** 4 : 0);
+      now.glow.set(this.at, taken ? 0.08 + 0.2 * c : 0.1 + 2.1 * c ** 1.3 * (this.presses ? 1 : 1.4), c > 0 ? 0.6 + 2.6 * c ** 4 : 0);
       light = 1.5 * smooth(c * 4) + 9 * c ** 4;
       glare = 0.5 * smooth(c * 4) + 1.1 * c ** 5;
       size = 0.5 + 2.2 * c ** 3;

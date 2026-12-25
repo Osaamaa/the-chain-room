@@ -175,9 +175,9 @@ export const SCENE = {
     air(context, out, start, "highpass", [1500, 5200], 0.5, [[0.02, 0.7], [0.6, 0.0001]]);
     tone(context, out, start, "triangle", [190, 70], [[0.004, 0.4], [0.16, 0.0001]]);
   },
-  valve(context, out, start) { // a rusty wheel turns, and the pressure falls
-    for (let i = 0; i < 5; i++) clink(context, out, start + i * 0.19, 300 + 45 * i, 0.4, 0.16);
-    for (const [pitch, late] of [[210, 0.05], [260, 0.4]]) tone(context, out, start + late, "sawtooth", [pitch, pitch * 1.3], [[0.1, 0.07], [0.45, 0.0001]]);
+  valve(context, out, start) { // the wheel is at its end, and the pressure falls
+    clink(context, out, start, 260, 0.6, 0.4);
+    tone(context, out, start, "square", [120, 60], [[0.002, 0.3], [0.12, 0.0001]]);
     air(context, out, start, "bandpass", [4200, 420], 0.6, [[0.05, 0.7], [1.5, 0.0001]]);
   },
   lever(context, out, start) {
@@ -220,6 +220,20 @@ export const SCENE = {
   },
   steps(context, out, start) { // boots, far away and coming closer
     for (let i = 0; i < 12; i++) SCENE.land(context, out, start + 0.4 + i * 0.31 + Math.random() * 0.03, 0.1 + 0.025 * i);
+  },
+  wheel(context, out, start) { // the faces come out of the watch
+    air(context, out, start, "bandpass", [500, 4600], 1.1, [[0.05, 0.12], [0.26, 0.42], [0.42, 0.0001]]);
+    tone(context, out, start, "sine", [220, 660], [[0.03, 0.12], [0.3, 0.16], [0.5, 0.0001]]);
+    tone(context, out, start + 0.3, "sine", [1320, 1318], [[0.004, 0.08], [0.4, 0.0001]]);
+  },
+  tick(context, out, start, hard) { // the dial goes one further
+    air(context, out, start, "bandpass", [3200, 2500], 2.5, [[0.001, 1.6 * hard], [0.03, 0.0001]]);
+    tone(context, out, start, "triangle", [420, 260], [[0.002, 0.3 * hard], [0.05, 0.0001]]);
+  },
+  creak(context, out, start, hard) { // two hands turn a rusty wheel. hard: seconds of the pull
+    for (const [pitch, late] of [[138, 0], [171, 0.12], [152, 0.34]]) tone(context, out, start + late * hard, "sawtooth", [pitch, pitch * 1.22], [[0.05, 0.08], [0.5 * hard, 0.05], [0.72 * hard, 0.0001]]);
+    air(context, out, start, "bandpass", [900, 1700], 4, [[0.06, 0.5], [0.6 * hard, 0.35], [0.9 * hard, 0.0001]]);
+    for (let i = 0; i < 4; i++) clink(context, out, start + (0.1 + 0.2 * i) * hard, 340 + 40 * i, 0.22, 0.1);
   },
   ding(context, out, start, hard) {
     for (const [note, late] of [[1318, 0], [1760, 0.09], [2637, 0.18]]) tone(context, out, start + late, "sine", [note, note * 0.999], [[0.004, 0.2 * hard], [0.5, 0.0001]]);

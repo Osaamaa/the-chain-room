@@ -1,6 +1,6 @@
 // The chain room, the corridor behind it and the power room: walk, look, hit, transform, on a keyboard and mouse or by touch.
 // What bodies bump into comes from models/chain_room.glb (scripts/20_build_chain_room.py) and is never drawn.
-// What the eye sees is room_look.js (scripts/21 to 24). The corridor is corridor.js, the power room power.js (both from their numbers in parts/). The hero and Haddad come from models/hero.glb and models/haddad.glb
+// What the eye sees is room_look.js (scripts/21 to 24). The corridor is corridor.js, the power room power.js (both from their numbers in parts/). The hero and the monsters come from models/play (packed by scripts/71)
 // (scripts/44_export_rigged.py), creature.js moves their limbs.
 import * as THREE from "three";
 import { GLTFLoader } from "../viewer/vendor/three/addons/loaders/GLTFLoader.js";
@@ -14,6 +14,7 @@ import { loadModel } from "./models.js";
 import { PowerRoom } from "./power.js";
 import { RoomLook } from "./room_look.js";
 import { Sound } from "./sound.js";
+import { HOLD, Wheel } from "./wheel.js";
 import { lightLines } from "./charge.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,14 +28,15 @@ const sound = new Sound();
 // brake: metres a second he can lose every second on the way there.
 // spin: radians a second he turns at most, pace: seconds for one step of the feet while he turns.
 // heavy: how much slower he turns at full speed (0 to 1). keeps: faster than this (metres a second) he goes on running while he turns.
-// slows: how fast he brakes when he turns right round. jump: see jump.js.
+// slows: how fast he brakes when he turns right round. bend: metres a second times radians a second he can take on a bend.
+// girth: how wide his legs are next to the ones of the hero, cadence: how fast his steps are next to his. jump: see jump.js.
 const FORMS = {
   hero: { label: "Hero", height: 1.65, ducks: 1.36, radius: 0.3, slim: 0.27, hand: 0.06, speed: 3.6, quick: 12, reach: 1.1, camera: 3, eye: 1.5, shoulder: 0.5, hide: 0.65, side: -0.11, low: true, step: 0.66, climb: 1.2, edge: [0.45, 0.45], brake: 9, spin: 9, pace: 0.15, heavy: 0.3, keeps: 0.5, slows: 8, bend: 9, jump: { high: 0.7, tuck: 0.25, bends: 0.11, pushes: 0.08, sinks: 0.14, soft: 9, rests: 0.08 } },
-  haddad: { label: "Haddad", height: 2.4, radius: 1.25, slim: 1, hand: 0.13, speed: 1.8, quick: 7, reach: 1.9, camera: 4.4, eye: 2.2, shoulder: 0.85, hide: 0.9, side: 0.17, step: 1.55, climb: 1.15, edge: [0.9, 0.8], brake: 4, spin: 3.2, pace: 0.27, jump: { high: 0.35, tuck: 0.1, bends: 0.2, pushes: 0.13, sinks: 0.2, soft: 5.5, rests: 0.35, swings: 0.7 } },
+  haddad: { label: "Haddad", height: 2.4, radius: 1.25, slim: 1, hand: 0.13, speed: 2.9, quick: 7, reach: 1.9, camera: 4.4, eye: 2.2, shoulder: 0.85, hide: 0.9, side: 0.17, step: 1.55, climb: 1.15, edge: [0.9, 0.8], brake: 5.5, spin: 4, pace: 0.25, heavy: 0.45, keeps: 0.5, slows: 6, bend: 4.5, girth: 1.9, cadence: 0.6, jump: { high: 0.35, tuck: 0.1, bends: 0.2, pushes: 0.13, sinks: 0.2, soft: 5.5, rests: 0.35, swings: 0.7 } },
   // The electric one: fast, light, breaks nothing. His blow is a spark (power.js). His name is only a working name
   saeq: { label: "Saeq", height: 1.9, radius: 0.34, slim: 0.3, hand: 0.05, speed: 5, quick: 12, reach: 1.2, camera: 3.3, eye: 1.72, shoulder: 0.55, hide: 0.65, side: 0, climb: 1.4, edge: [0.45, 0.45], brake: 10, spin: 9, pace: 0.14, heavy: 0.3, keeps: 0.5, slows: 10, bend: 10, jump: { high: 0.8, tuck: 0.25, bends: 0.1, pushes: 0.08, sinks: 0.15, soft: 9, rests: 0.08 } },
 };
-const MONSTERS = ["haddad", "saeq"]; // in the order of their keys, 1 and 2
+const MONSTERS = ["haddad", "saeq"]; // in the order of their keys, 1 and 2. Their faces for the wheel are in faces/ (scripts/72_cut_faces.py)
 const FIST_SIZE = 0.07;
 const STEP_UP = 0.4; // the platform (33 cm) can be walked onto, a crate (80 cm) can not
 const LOOK_SPEED = { mouse: 0.0024, touch: 0.0052 };
@@ -55,7 +57,7 @@ function resize() {
   camera.fov = camera.aspect < 1 ? 74 : 60; // a phone held upright needs a wider view
   camera.updateProjectionMatrix();
 }
-addEventListener("resize", resize);
+addEventListener("resize", () => (resize(), wheel.on && wheel.fit()));
 resize();
 
 // ---------------------------------------------------------------- room
@@ -89,7 +91,7 @@ const roomFor = (solid, form) => (solid.thin ? form.slim : form.radius);
 
 async function loadRoom() {
   const loader = new GLTFLoader();
-  const [room, boy, monster, electric, props, finished, plan, powerPlan] = await Promise.all([...["chain_room", "hero", "haddad", "saeq", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href)), RoomLook.load(loader, renderer), Corridor.load(), PowerRoom.load()]);
+  const [room, boy, monster, electric, props, finished, plan, powerPlan] = await Promise.all([...["chain_room", "hero", "haddad", "saeq", "chain_room_look/props"].map((name) => loadModel(loader, new URL(`../models/${name}.glb`, import.meta.url).href, name === "saeq")), RoomLook.load(loader, renderer), Corridor.load(), PowerRoom.load()]);
   dress = finished;
   scene.add(dress.scene);
   dress.addLights(scene);
@@ -137,9 +139,9 @@ async function loadRoom() {
     groundUnder, pushOut, turnTo, drive, later, lookAt, throwHero, showForm, shake: shakeBy, now: () => ({ player, hero, change, beast: captive.beast }),
   }, props, chained, crates.map((o) => o.name));
   const shared = { scene, dress, player, hero, sound, calm, blockers, grounds, addSolid, say, throwHero, lookAt, shake: shakeBy };
-  corridor = new Corridor(plan, { ...shared, leaveFirstRoom });
+  corridor = new Corridor(plan, { ...shared, haddad, lookFrom, leaveFirstRoom });
   power = corridor.next = new PowerRoom(powerPlan, {
-    ...shared, haddad, saeq, solids, before: corridor.ready, borrow: () => corridor.looks.maps, isClear, charged: lightLines(saeq), form: () => FORMS[player.form], creature: me, changing: () => change.on, open: () => corridor.broken,
+    ...shared, haddad, saeq, solids, before: corridor.ready, pictures: () => electric.dress(), borrow: () => corridor.looks.maps, isClear, charged: lightLines(saeq), form: () => FORMS[player.form], creature: me, changing: () => change.on, open: () => corridor.broken,
     watchTakes() { // the hero holds out the watch, and the light of the change does the rest
       player.goal = null;
       partner = "saeq";
@@ -183,7 +185,7 @@ const bodies = {};
 let hero, haddad, saeq; // the creatures themselves, once their files are here
 const creatureOf = (form) => (form === "hero" ? hero : form === "saeq" ? saeq : haddad), me = () => creatureOf(player.form);
 const owns = (form) => (form === "saeq" ? power.met : player.met); // is this monster in the watch?
-const player = { get legs() { return me().feet; }, busy: null, thrown: null, form: "hero", position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0, aim: 0, goal: null, met: false, out: false, choice: "haddad", stun: 0 }; // choice: the monster he becomes next, stun: seconds a shock still holds him
+const player = { get legs() { return me().feet; }, busy: null, goes: null, thrown: null, form: "hero", position: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: 0, spin: 0, aim: 0, goal: null, met: false, out: false, choice: "haddad", stun: 0 }; // goes: the last steps to something he will take hold of, choice: the monster he was last, stun: seconds a shock still holds him
 const look = { yaw: 0, pitch: -0.16 }; // yaw 0 looks at the cracked wall
 const input = { x: 0, y: 0 };
 const keys = new Set();
@@ -205,22 +207,54 @@ function showHint() {
 }
 
 function showForm() {
-  const two = MONSTERS.every(owns), { label } = FORMS[player.choice];
-  $("form").textContent = two && player.form === "hero" ? `Hero → ${label}` : FORMS[player.form].label;
-  document.body.classList.toggle("two", two);
-  $("pick").textContent = label;
+  $("form").textContent = FORMS[player.form].label;
+  document.body.classList.toggle("two", MONSTERS.filter(owns).length > 1);
   bodies.hero.visible = player.form === "hero";
   bodies.haddad.visible = player.form === "haddad" || !player.met; // he waits on the platform until the first change
   if (power.met) bodies.saeq.visible = player.form === "saeq";
 }
 
-// Which monster the watch turns him into next. Without a name: the other one
-function choose(form = MONSTERS.find((name) => name !== player.choice)) {
-  if (change.on || !MONSTERS.every(owns) || form === player.choice) return;
-  player.choice = form;
-  showForm();
+// The monsters in the watch. With one of them the watch turns him into it at once, with more its wheel comes out (wheel.js) and the player
+// chooses: also straight from one monster to the next. A number does it without the wheel; the one he is already turns him back into the hero
+let picked = null; // { form, left }: a choice counts for a moment, in case he still has to finish a blow or a jump
+function pick(form) {
+  if (form === "hero" ? player.form === "hero" : !owns(form)) return;
+  wheel.close();
+  wheelWish = null; // he has chosen
   sound.play("ding", 0, 0.4);
+  if (form !== "hero") player.choice = form;
+  picked = { form, left: 2 };
 }
+function followPick(dt) {
+  if (busyNow()) return void ((picked.left -= dt) < 0 && (picked = null));
+  const { form } = picked;
+  picked = null;
+  transform(form === player.form ? "hero" : form);
+}
+
+const wheel = new Wheel($("wheel"), MONSTERS, { label: (name) => FORMS[name].label, choose: pick, sound, calm: matchMedia("(prefers-reduced-motion: reduce)") });
+let wheelWish = null; // { left, after, newest }: the wheel is to come out as soon as he is free. A key pressed a moment too early counts, and a new monster asks by itself
+// press: the touch that opened it, so the same finger can slide on to a face
+function openWatch(press, newest = wheelWish?.newest ?? null) {
+  if (wheel.on) return wheel.close();
+  if (change.on || player.busy || player.goes || player.thrown || power.holds) return void (wheelWish ??= { left: 2, after: 0, newest });
+  wheelWish = null;
+  const team = MONSTERS.filter(owns);
+  if (team.length < 2) return pick(player.form === "hero" ? team[0] : "hero");
+  wheel.open(player.form, team, (name) => Boolean(whyNot(name)), press, newest);
+  if (player.form === "hero") hero.hands = raiseWatch;
+}
+function followAsk(dt) {
+  if (wheel.on || (wheelWish.left -= dt) < 0) return void (wheelWish = null);
+  if ((wheelWish.after -= dt) < 0 && !(change.on || player.busy || player.goes || player.thrown || power.holds)) openWatch(null, wheelWish.newest);
+}
+// The arm with the watch comes up beside him while the wheel is out
+function raiseWatch(arm) {
+  if (arm.side !== "Left") return null;
+  const x = -Math.sin(player.turn), z = -Math.cos(player.turn);
+  return { at: arm.upper.getWorldPosition(raised).add(spot.set(0.27 * x + 0.2 * z, 0.06, 0.27 * z - 0.2 * x)), much: smooth(wheel.out * 1.5) };
+}
+const raised = new THREE.Vector3();
 
 let sayTimer;
 function say(text, seconds = 3) {
@@ -339,7 +373,7 @@ function findTarget(form) {
 }
 
 function hit() {
-  if (change.on || player.busy || player.thrown || player.stun || me().jump.on) return;
+  if (change.on || player.busy || player.goes || player.thrown || player.stun || me().jump.on) return;
   if (player.form === "saeq") {
     if (!saeq.swing()) return;
     const plug = power.target(player.position, player.turn) ?? power.target(player.position, look.yaw);
@@ -349,6 +383,7 @@ function hit() {
   }
   const form = FORMS[player.form];
   const target = findTarget(form), creature = me();
+  if (target ? target.solid.role === "valve" : corridor.offer()?.kind === "wheel" && Math.cos(player.turn) < -0.4) return corridor.turnWheel(); // nobody shuts a valve with his fist
   let lean = 0;
   if (target && form.low) {
     const { min, max } = target.solid.box, from = player.position.y + creature.hitHeight;
@@ -420,22 +455,23 @@ function wayOut(from, tip) {
 }
 
 const other = () => (player.form === "hero" ? player.choice : "hero");
-let partner = "haddad"; // the monster of the last change
+let partner = "haddad"; // the monster of the last change. From one monster to the next: the one he was
 // Where the other body would stand if they changed now. The bigger one may need a step away from a wall
-function placeForOther() {
+function placeForOther(to = other()) {
   const waiting = solids.findIndex((s) => s.role === "waiting");
   const kept = waiting >= 0 ? solids.splice(waiting, 1) : []; // he is about to become the player
-  const place = findRoom(player.position, FORMS[other()]);
+  const place = findRoom(player.position, FORMS[to]);
   solids.push(...kept);
   return place;
 }
 
 // The bodies change places at once
-function swapBodies(place = placeForOther()) {
+function swapBodies(place = placeForOther(), to = other()) {
   if (!place) return false;
   const waiting = solids.findIndex((s) => s.role === "waiting");
   if (waiting >= 0) solids.splice(waiting, 1);
-  player.form = other();
+  player.form = to;
+  if (to !== "hero") player.choice = to;
   player.met = true;
   player.goal = null;
   for (const creature of [hero, haddad, saeq]) creature === saeq && !power.met || creature.stop();
@@ -448,25 +484,37 @@ function swapBodies(place = placeForOther()) {
 
 // The change as the player sees it: he pushes the dial, the light runs over him, a flash, and the other body stands there
 let changePlace, slipping = false;
-function transform() {
-  if (me().swinging || change.on || player.busy || player.thrown || player.stun || power.holds || me().jump.on) return; // finish the blow first
-  if (player.met && other() === "haddad" && player.position.y > STEP_UP) return say("This will not hold Haddad. Get down first.");
-  if (!player.met) return say("Your watch is empty.", 2);
-  if (player.form === "haddad" && corridor.hot(player.position, 0.35)) return say("Not in the steam! Only Haddad can stand it.");
-  changePlace = placeForOther();
-  if (!changePlace) return say(corridor.small(player.position) || power.small(player.position) ? "This place is too small for Haddad." : "Not enough space to transform. Step away from the wall.");
+const busyNow = () => Boolean(me().swinging || change.on || player.busy || player.goes || player.thrown || player.stun || power.holds || me().jump.on);
+// What stands in the way of this body here, or null
+function whyNot(to) {
+  if (!player.met) return "Your watch is empty.";
+  if (to === "haddad" && player.position.y > STEP_UP) return "This will not hold Haddad. Get down first.";
+  if (player.form === "haddad" && corridor.hot(player.position, 0.35)) return "Not in the steam! Only Haddad can stand it.";
+  if (placeForOther(to)) return null;
+  return to === "haddad" && (corridor.small(player.position) || power.small(player.position)) ? "This place is too small for Haddad." : "Not enough space to transform. Step away from the wall.";
+}
+function transform(to = other()) {
+  if (busyNow()) return; // finish the blow first
+  const no = whyNot(to);
+  if (no) return say(no);
+  changePlace = placeForOther(to);
   player.goal = null;
   player.aim = player.turn;
-  partner = player.form === "hero" ? player.choice : player.form;
-  change.start(other(), false, hero.pressTime);
+  partner = player.form === "hero" ? to : player.form;
+  change.start(to, false, hero.pressTime, player.form);
   if (player.form === "hero") hero.pushDial();
 }
 
 function inTheFlash() {
-  if (change.to === "watch") return partner === "saeq" ? (hero.letGo(), power.taken()) : captive.taken();
-  swapBodies(placeForOther() ?? changePlace);
+  if (change.to === "watch") {
+    if (partner === "saeq") hero.letGo(), power.taken();
+    else captive.taken();
+    if (MONSTERS.filter(owns).length > 1) wheelWish = { left: 6, after: 1.4, newest: partner }; // who does he want to be now?
+    return;
+  }
+  swapBodies(placeForOther(change.to) ?? changePlace, change.to);
   slipping = true;
-  if (player.form === "hero") hero.letGo(true);
+  if (player.form === "hero") hero.letGo(true); // his finger is still on the watch
   else shake = player.form === "haddad" ? 1 : 0.4;
 }
 
@@ -474,7 +522,7 @@ function inTheFlash() {
 function moveInTheLight() {
   if (!change.live) return;
   const { charge, since, first } = change, inside = MONSTERS.filter(owns).length, monster = creatureOf(partner);
-  if (owns(partner)) monster.bow = player.form === "hero" ? 0 : change.to === "hero" ? 0.55 * smooth(charge * 1.4) : 0.6 * (1 - smooth(since / 0.6));
+  if (player.form !== "hero") me().bow = since < 0 ? 0.55 * smooth(charge * 1.4) : 0.6 * (1 - smooth(since / 0.6));
   hero.lamps.light(player.form === "hero" ? inside + Math.round((10 - inside) * (since < 0 ? charge : 1 - smooth(since / 0.5))) : inside);
   if (!first || owns(partner)) return;
   const gone = smooth((charge - 0.22) / 0.7);
@@ -489,7 +537,7 @@ function moveInTheLight() {
 function throwHero(way) {
   if (player.thrown || player.form !== "hero" || change.on) return;
   hero.stop();
-  hero.hands = player.busy = player.goal = null;
+  hero.hands = player.busy = player.goes = player.goal = null;
   player.aim = player.turn;
   player.velocity.set(0, 0, 0);
   const front = -way.x * -Math.sin(player.turn) - way.z * -Math.cos(player.turn); // does he see it coming?
@@ -519,7 +567,7 @@ const jumpUp = () => (asked = 0.2);
 function tryJump(dt) {
   asked -= dt;
   const creature = me(), { jump } = creature;
-  if (change.on || player.busy || player.thrown || player.stun || jump.on || !creature.free) return;
+  if (change.on || player.busy || player.goes || player.thrown || player.stun || jump.on || !creature.free) return;
   asked = 0;
   player.goal = null;
   creature.swinging = false;
@@ -574,8 +622,15 @@ function lookAt(at, dt) {
   look.pitch += (-0.12 - look.pitch) * k;
 }
 
+// The camera goes round to one side while his hands are at work
+function lookFrom(yaw, pitch, dt) {
+  const k = 1 - Math.exp(-dt * 3.2);
+  look.yaw += wrap(yaw - look.yaw) * k;
+  look.pitch += (pitch - look.pitch) * k;
+}
+
 function use() {
-  if (change.on || me().swinging || player.busy || player.thrown || me().jump.on) return;
+  if (change.on || me().swinging || player.busy || player.goes || player.thrown || me().jump.on) return;
   if (captive.use() || corridor.use() || power.use()) {
     if (player.busy) player.aim = player.busy.aim;
     return;
@@ -694,25 +749,30 @@ function later(seconds, who = player, push = wanted, form = FORMS[player.form], 
   return { x: soon.position.x, z: soon.position.z, yaw: soon.turn, vx, vz, stop: form.slows && fast > 0.6 && vx * course.x + vz * course.z < 0.1 * fast * fast ? fast / form.slows : 0 }; // stop: metres until he stands, if he brakes
 }
 
+// The same for small steps to the side: he goes on as he moves now
+const drift = (seconds) => ({ x: player.position.x + player.velocity.x * Math.min(seconds, 0.3), z: player.position.z + player.velocity.z * Math.min(seconds, 0.3), yaw: player.turn, vx: player.velocity.x, vz: player.velocity.z, stop: 0 });
+
 function step(dt) {
   for (const body of Object.values(bodies)) body.scale.setScalar(1); // the change makes a body bigger or smaller only for the eye, after everything is worked out
   change.update(dt, inTheFlash);
   hero.bow = player.form === "hero" && !change.on ? hero.bow + (0.95 * captive.duck() - hero.bow) * (1 - Math.exp(-dt * 11)) : 0;
   if (player.thrown) fly(dt);
-  const { busy } = player, flies = player.thrown && !player.thrown.landed;
+  const { busy, goes } = player, flies = player.thrown && !player.thrown.landed;
   if (busy) {
     if (busy.then && (busy.time += dt) >= busy.when) busy.then(), (busy.then = null);
-    else if (!busy.then && (busy.time += dt) > busy.long) player.busy = hero.hands = null;
+    else if (!busy.then && (busy.time += dt) > busy.long) player.busy = hero.hands = haddad.hands = null;
   }
   const form = FORMS[player.form];
   let x = input.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft"));
   let y = input.y + (keys.has("KeyW") || keys.has("ArrowUp")) - (keys.has("KeyS") || keys.has("ArrowDown"));
   const much = Math.hypot(x, y);
   if (much > 1) (x /= much), (y /= much);
-  if (player.form === "hero" && (keys.has("ShiftLeft") || keys.has("ShiftRight"))) (x *= hero.walkSpeed / form.speed), (y *= hero.walkSpeed / form.speed); // a light push on the touch stick does the same
+  if (keys.has("ShiftLeft") || keys.has("ShiftRight")) (x *= me().walkSpeed / form.speed), (y *= me().walkSpeed / form.speed); // a light push on the touch stick does the same
   const s = Math.sin(look.yaw), c = Math.cos(look.yaw);
   wish.set(x * c - y * s, 0, -x * s - y * c).multiplyScalar(form.speed);
   if (asked > 0) tryJump(dt);
+  if (picked) followPick(dt);
+  if (wheelWish) followAsk(dt);
   const creature = me(), { jump } = creature, hops = jump.on && !jump.runs, rooted = creature.swinging || change.on || busy || player.thrown || player.stun > 0; // both feet stay planted during a blow and a change
   if (rooted) {
     wish.set(0, 0, 0);
@@ -722,10 +782,18 @@ function step(dt) {
       const far = spot.length() - form.step;
       if (far > 0) wish.copy(spot).setLength(far / Math.max(0.08, left));
     }
-    if (busy) { // the last bit to the lock
+    if (busy?.stand) wish.subVectors(busy.stand, player.position).setY(0).multiplyScalar(5).clampLength(0, 1.1);
+    else if (busy) { // the last bit to the lock
       const far = spot.subVectors(busy.at, player.position).setY(0).length() - 0.6;
       if (far > 0) wish.copy(spot).setLength(Math.min(1.1, far * 5));
     }
+  } else if (goes) { // up to the thing, and he looks at it all the way. A new push on the stick calls it off
+    wish.subVectors(goes.to, player.position).setY(0);
+    const far = wish.length();
+    goes.free ||= much < 0.1;
+    if ((goes.free && much > 0.3) || (goes.left -= dt) < 0) player.goes = null;
+    if (far < (goes.left < 0 ? 0.25 : 0.06) && Math.abs(wrap(goes.aim - player.turn)) < 0.15) (player.goes = null), goes.then();
+    wish.multiplyScalar(4).clampLength(0, 1.25);
   }
   wanted.copy(wish);
   watchTheWay(dt);
@@ -734,6 +802,9 @@ function step(dt) {
     left = turnTo(player, player.aim, dt, form.spin * 2);
     if (flies) player.velocity.copy(player.thrown.way).multiplyScalar(3.9);
     else player.velocity.lerp(wish, 1 - Math.exp(-dt * form.quick * 2));
+  } else if (goes) {
+    left = turnTo(player, goes.aim, dt, form.spin);
+    player.velocity.lerp(wish, 1 - Math.exp(-dt * 9));
   } else if (jump.flies) { // in the air he can only steer a little
     if (much > 0.1) left = turnTo(player, Math.atan2(-wish.x, -wish.z), dt, form.spin * 0.35);
     player.velocity.lerp(wish, 1 - Math.exp(-dt * (much > 0.1 ? 1.5 : 0.3)));
@@ -766,7 +837,7 @@ function step(dt) {
   body.position.copy(player.position);
   if (flies) body.position.y = Math.max(player.position.y, player.thrown.y);
   body.rotation.y = player.turn;
-  creature.update(dt, dt && !player.thrown && !hops ? Math.hypot(player.position.x - fromX, player.position.z - fromZ) / dt : 0, (much > 0.1 && !rooted && !hops) || (jump.flies && jump.runs), strike, wayOut, flies || jump.flies ? null : player.position.y > STEP_UP ? high : ground, player.position.y, later, { aim: player.turn + left, spin: player.spin, pace: form.pace, keeps: form.keeps, will: wanted.length() });
+  creature.update(dt, dt && !player.thrown && !hops && !goes ? Math.hypot(player.position.x - fromX, player.position.z - fromZ) / dt : 0, (much > 0.1 && !rooted && !hops && !goes) || (jump.flies && jump.runs), strike, wayOut, flies || jump.flies ? null : player.position.y > STEP_UP ? high : ground, player.position.y, goes ? drift : later, { shuffle: Boolean(goes), aim: player.turn + left, spin: player.spin, pace: form.pace, keeps: form.keeps, girth: form.girth, cadence: form.cadence, will: wanted.length() });
   creature.shadow.position.y = 0.012 + under - body.position.y; // it stays on the floor
   if (!captive.over) captive.update(dt);
   corridor.update(dt);
@@ -803,7 +874,9 @@ function step(dt) {
   eye.copy(body.position).y += form.eye - 0.2 * view - lowered;
   back.set(Math.cos(yaw), 0, -Math.sin(yaw));
   share += (Math.min(corridor.wide(body.position), power.wide(body.position)) - share) * (1 - Math.exp(-dt * 7));
-  eye.addScaledVector(back, Math.max(0, freeWay(eye, back, form.shoulder * (1 - view) * share + ELBOW) - ELBOW));
+  const beside = smooth(wheel.out); // while the wheel is out he stands lower and further to the left, or the faces would hide him and his watch
+  if (beside) eye.y += Math.max(0, freeWay(eye, upwards, 0.24 * form.height * beside + ELBOW) - ELBOW);
+  eye.addScaledVector(back, Math.max(0, freeWay(eye, back, form.shoulder * (1 - view) * share * (1 + 0.9 * beside) + ELBOW) - ELBOW));
   if (slipping) (slip.subVectors(lastEye, eye)), (slipping = false); // the other body stands somewhere else and is taller: go there, do not jump
   if (slip.lengthSq() > 1e-5) {
     slip.multiplyScalar(Math.exp(-dt * 7));
@@ -826,7 +899,7 @@ function step(dt) {
     middleOf.copy(body.position).y += form.height * 0.55;
     body.scale.setScalar(change.scale);
   }
-  change.show(camera, creature, player.form === "hero" ? creatureOf(partner) : hero, middleOf);
+  change.show(camera, creature, player.form === partner ? hero : creatureOf(partner), middleOf);
   dress.update(dt, camera, player.position, calm.matches);
   corridor.lightBodies(dt);
   corridor.clear(camera);
@@ -838,7 +911,7 @@ const turnBy = (dx, dy, speed) => {
   look.yaw -= dx * speed;
   look.pitch = Math.max(-1.1, Math.min(0.55, look.pitch - dy * speed));
 };
-const ACTIONS = { hit, change: transform, use, jump: jumpUp, pick: () => choose() };
+const ACTIONS = { hit, change: openWatch, use, jump: jumpUp };
 const showSound = () => ($("sound").textContent = sound.off ? "Sound off" : "Sound on");
 function mute(off) {
   sound.turn(off);
@@ -854,19 +927,26 @@ addEventListener("keydown", (event) => {
   if (/^Arrow|^Space$/.test(event.code)) event.preventDefault();
   if (event.repeat) return;
   keys.add(event.code); // the place of the key, so an Arabic keyboard works too
-  if (event.code === "KeyQ") transform();
-  if (event.code === "KeyE") use();
+  if (WATCH_KEYS.has(event.code)) (watchKey = wheel.on ? null : event.timeStamp), event.code === "KeyQ" || MONSTERS.some(owns) ? openWatch() : use(); // nobody in the watch yet: then E may as well be a hand
+  if (event.code === "KeyF" || event.code === "Enter") use();
+  if (event.code === "Escape") wheel.close();
   if (event.code === "Space") jumpUp();
   if (event.code === "KeyM") mute(!sound.off);
-  if (/^(Digit|Numpad)[12]$/.test(event.code)) choose(MONSTERS[event.code.at(-1) - 1]);
+  const number = /^(Digit|Numpad)\d$/.test(event.code) && MONSTERS[(Number(event.code.at(-1)) + 9) % 10]; // 0 is the tenth
+  if (number) pick(number);
 });
-addEventListener("keyup", (event) => keys.delete(event.code));
-addEventListener("blur", () => keys.clear());
+const WATCH_KEYS = new Set(["KeyE", "KeyQ"]); // Q was the key before there was a wheel, and hands remember it
+let watchKey = null; // since when one of them is down, if it opened the wheel
+addEventListener("keyup", (event) => {
+  keys.delete(event.code);
+  if (WATCH_KEYS.has(event.code) && wheel.on && wheel.aimed && wheel.aimed !== "hero" && watchKey !== null && event.timeStamp - watchKey > HOLD) wheel.take(); // held, pointed, let go. Without pointing at a monster it stays open: in the middle is where everybody starts
+});
+addEventListener("blur", () => (keys.clear(), wheel.close()));
 
 let noLock = !canvas.requestPointerLock; // some browsers refuse to hold the mouse: then dragging turns the view
 let drag = null;
 document.addEventListener("pointerlockerror", () => (noLock = true));
-document.addEventListener("mousemove", (event) => document.pointerLockElement === canvas && turnBy(event.movementX, event.movementY, LOOK_SPEED.mouse));
+document.addEventListener("mousemove", (event) => document.pointerLockElement === canvas && (wheel.on ? wheel.turn(event.movementX, event.movementY) : turnBy(event.movementX, event.movementY, LOOK_SPEED.mouse)));
 
 // ---------------------------------------------------------------- touch
 const stick = { id: null, x: 0, y: 0 };
@@ -900,6 +980,7 @@ canvas.addEventListener("pointerdown", (event) => {
     return;
   }
   canvas.focus({ preventScroll: true });
+  if (wheel.on) return event.button ? wheel.close() : wheel.aimed || wheel.out === 1 ? wheel.take() : undefined; // a blow that was meant for something else does not close it
   if (event.button !== 0) return;
   if (document.pointerLockElement === canvas) return hit();
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, speed: LOOK_SPEED.mouse * 1.6, moved: 0 };
@@ -924,7 +1005,7 @@ for (const kind of ["pointerup", "pointercancel"]) {
 for (const [id, action] of Object.entries(ACTIONS)) {
   $(id).addEventListener("pointerdown", (event) => {
     event.preventDefault();
-    action();
+    action(event);
   });
 }
 addEventListener("contextmenu", (event) => event.preventDefault());
@@ -954,11 +1035,20 @@ function keepUp(fps, now) {
   }
 }
 
+// dt: real seconds, also while the game stands still for the wheel
+function followWheel(dt) {
+  const { body, heart } = me();
+  wheel.update(dt, camera, heart, body.visible);
+  if (!wheel.out && hero.hands === raiseWatch) hero.hands = null;
+}
+
 let frames = 0, since = 0, before = 0;
 function frame(now) {
+  if (now - before < 9.5) return; // a screen with 120 pictures a second: every second one is enough, and a phone stays cool
   const dt = Math.min(0.05, (now - before) / 1000 || 0);
   before = now;
-  step(dt);
+  step(dt * wheel.pace);
+  followWheel(dt);
   renderer.render(scene, camera);
   frames++;
   if (now - since > 1000) {
@@ -978,7 +1068,7 @@ try {
   showForm();
   dress.mirrorRoom(scene, Object.values(bodies));
   renderer.compile(scene, camera); // the light of the change too, so the first one does not stop the picture
-  const start = new URLSearchParams(location.search), later = start.has("power"), straight = later || start.has("corridor"); // /game/?corridor starts after the puzzle: Haddad in front of the cracked wall. /game/?power: the last door is down
+  const start = new URLSearchParams(location.search), both = start.has("both"), later = both || start.has("power"), straight = later || start.has("corridor"); // /game/?corridor starts after the puzzle: Haddad in front of the cracked wall. /game/?power: the last door is down. /game/?both: the same with both monsters in the watch
   if (straight) {
     captive.skip();
     if (later) {
@@ -989,8 +1079,12 @@ try {
     }
     swapBodies(later ? new THREE.Vector3(18.6, 0, -9.6) : new THREE.Vector3(-0.5, 0, -5.9));
     look.yaw = player.turn = player.aim = later ? -Math.PI / 2 : 0;
+    if (both) {
+      for (const one of power.generators) power.shutDown(one);
+      power.taken();
+    }
   }
-  window.game = { dress, player, look, input, keys, solids, grounds, lines, captive, corridor, power, choose, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, jump: jumpUp, transform, swapBodies, change, use, hero, haddad, saeq, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
+  window.game = { dress, player, look, input, keys, solids, grounds, lines, captive, corridor, power, pick, wheel, openWatch, followWheel, chains: captive.locks.map(({ rope }) => ({ name: rope.name, dots: rope.points, radius: RADIUS, rope })), blockers, starts, bodies, camera, renderer, scene, step, hit, jump: jumpUp, transform, swapBodies, change, use, hero, haddad, saeq, pieces, sound, FORMS, keepUp, SHARPEST, BLURRIEST, get zoom() { return zoom; }, get eye() { return lastEye; } }; // for tests from the console
   renderer.setAnimationLoop(frame);
   if (!later) say(straight ? "This wall is cracked. Hit it." : "Something is chained up in here. Find a way to free it.", 6);
 } catch (error) {
