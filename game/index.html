@@ -42,6 +42,9 @@
   #hit { width: 86px; height: 86px; right: var(--edge-x); bottom: var(--edge-y); }
   #change { width: 66px; height: 66px; right: calc(var(--edge-x) + 98px); bottom: var(--edge-y); }
   #use { width: 66px; height: 66px; right: calc(var(--edge-x) + 10px); bottom: calc(var(--edge-y) + 98px); }
+  #actions #pick { display: none; width: 58px; height: 44px; right: calc(var(--edge-x) + 99px); bottom: calc(var(--edge-y) + 158px); border-radius: 22px; font-size: 13px; }
+  body.two #actions #pick { display: block; }
+  body:not(.two) #keys .two { display: none; }
   #jump { width: 72px; height: 72px; right: calc(var(--edge-x) + 92px); bottom: calc(var(--edge-y) + 78px); }
 </style>
 <script type="importmap">{ "imports": { "three": "../viewer/vendor/three/build/three.module.js" } }</script>
@@ -54,7 +57,7 @@
 <div id="task" class="note" role="status"></div>
 <div id="hint" class="note" data-hidden="true"><kbd class="key">E</kbd><kbd class="tap">Use</kbd> <span id="hintText"></span></div>
 <div id="say" class="note" role="status"></div>
-<div id="keys" class="note"><kbd>WASD</kbd> Move · <kbd>Shift</kbd> Walk · Mouse to look · Left click to hit · <kbd>Space</kbd> Jump · <kbd>Q</kbd> Transform · <kbd>E</kbd> Use · <kbd>M</kbd> Sound</div>
+<div id="keys" class="note"><kbd>WASD</kbd> Move · <kbd>Shift</kbd> Walk · Mouse to look · Left click to hit · <kbd>Space</kbd> Jump · <kbd>Q</kbd> Transform<span class="two"> · <kbd>1</kbd> <kbd>2</kbd> Monster</span> · <kbd>E</kbd> Use · <kbd>M</kbd> Sound</div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <div id="actions">
@@ -62,6 +65,7 @@
     <button id="change" type="button">Change</button>
     <button id="use" type="button">Use</button>
     <button id="jump" type="button">Jump</button>
+    <button id="pick" type="button" aria-label="Choose the other monster">Haddad</button>
   </div>
 </div>
 <script type="module" src="main.js"></script>

@@ -1,0 +1,38 @@
+{
+ "about": "Places read by eye from the grid renders of models/work/saeq/painted.blend (the electric monster at 3.3 m, he already faces -Y). left = his left = +X. scripts/39_place_joints.py moves elbows, wrists, knees and fingers to the middle of the limb and works out the rest. The hips are hidden under the cloth: placed by body proportions.",
+ "real_height": 1.9,
+ "middle_x": 0,
+ "Spine": [0, 0.075, 2.00],
+ "Spine1": [0, 0.09, 2.20],
+ "Spine2": [0, 0.1, 2.4],
+ "Neck": [0, 0.13, 2.74],
+ "Head": [0, 0.07, 2.98],
+ "head_as_read": true,
+ "HeadTop_End": [0, 0, 3.25],
+ "clavicle_from_middle": [0.08, 0.06, 2.66],
+ "Left": {
+  "elbow": [0.77, 0.06, 2.26],
+  "armpit": [0.43, 0.07, 2.56],
+  "wrist": [1.14, -0.04, 1.94],
+  "knee": [0.3, 0.08, 1.12],
+  "ankle_height": 0.21
+ },
+ "Right": {
+  "elbow": [-0.77, 0.06, 2.26],
+  "armpit": [-0.43, 0.07, 2.56],
+  "wrist": [-1.14, -0.04, 1.94],
+  "knee": [-0.3, 0.08, 1.12],
+  "ankle_height": 0.21
+ },
+ "shoulder_above_armpit": 0.12,
+ "hip_height": 1.74,
+ "hips_height": 1.85,
+ "thigh_samples": [0.06, 0.14, 0.22, 0.3],
+ "shin_samples": [0.45, 0.55, 0.65, 0.75],
+ "faces_front": true,
+ "hip_depth": 0.07,
+ "finger_gap": 0.055,
+ "finger_seen": 0.05,
+ "finger_area": 0.004,
+ "finger_shares": {"Thumb": 0.30, "Index": 0.45, "Middle": 0.47, "Ring": 0.43, "Pinky": 0.34}
+}

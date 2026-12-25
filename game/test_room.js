@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 const game = window.game;
 const { player, input, look, solids, grounds, blockers, hero, haddad, captive, step, FORMS } = game;
-const BODY = { hero, haddad };
+const BODY = { hero, haddad, saeq: game.saeq };
 const STEP_UP = 0.4;
 game.renderer.setAnimationLoop(null); // only the test moves the game
 
@@ -22,13 +22,18 @@ export const blocks = (s, p, form) => s.box.max.y > p.y + STEP_UP && s.box.min.y
 // Whether a body stands lower or higher than the floor it is on, away from every edge. Around a jump his knees are bent
 const sinks = ({ body, jump }, p) => Math.abs(Math.hypot(p.x, p.z) - 2.83) > 1.5 && !player.thrown && !jump.stage && Math.abs(body.position.y - p.y) > 0.12;
 const v = new THREE.Vector3();
-export const become = (form) => (game.captive.skip(), player.form !== form && game.swapBodies()); // at once, without the puzzle and the light
+export const become = (form) => {
+  game.captive.skip();
+  if (form === "saeq") (game.power.met = true), (player.choice = "saeq");
+  if (player.form !== form) game.swapBodies();
+}; // at once, without the puzzle and the light
 export const run = (seconds, dt = 1 / 60) => { for (let t = 0; t < seconds; t += dt) step(dt); };
 export const still = () => (input.x = input.y = 0);
 export function place(x, z, turn) {
   game.change.stop();
   hero.stop();
   haddad.stop();
+  if (game.power.met) game.saeq.stop();
   Object.assign(player, { turn, spin: 0, aim: turn, goal: null });
   player.velocity.set(0, 0, 0);
   player.position.set(x, 0, z);

@@ -161,6 +161,28 @@ closed.update(calc_edges=True)
 low = bpy.data.objects.new(name, closed)
 scene.collection.objects.link(low)
 log(f"closed skin: {2 * len(q)} triangles")
+if "cut_off" in plan:  # something that grew where nothing belongs (a sixth finger): cut it off with a plane, close the hole, make it round
+    bm = bmesh.new()
+    bm.from_mesh(closed)
+    for one in plan["cut_off"]:
+        for side in (1, -1):
+            turn = lambda a: Vector((side * a[0], a[1], a[2]))
+            lo, hi = np.array(one["box"][0]), np.array(one["box"][1])
+            within = lambda v: all(lo[k] < (side * v.co.x, v.co.y, v.co.z)[k] < hi[k] for k in range(3))
+            faces = [f for f in bm.faces if all(within(v) for v in f.verts)]
+            bmesh.ops.bisect_plane(bm, geom=faces + list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts}), plane_co=turn(one["point"]), plane_no=turn(one["away"]), clear_outer=True, dist=1e-6)
+            rim = [e for e in bm.edges if e.is_boundary]
+            new = bmesh.ops.triangulate(bm, faces=bmesh.ops.holes_fill(bm, edges=rim, sides=0)["faces"])["faces"]
+            new = bmesh.ops.subdivide_edges(bm, edges=[e for e in {e for f in new for e in f.edges} if not e.is_boundary and e.calc_length() > 1.5 * GRID], cuts=2, use_grid_fill=True)
+            near = {v for e in rim if e.is_valid for v in e.verts} | {g for g in new["geom"] if isinstance(g, bmesh.types.BMVert)}
+            for _ in range(3):
+                near |= {e.other_vert(v) for v in near for e in v.link_edges}
+            for _ in range(12):
+                bmesh.ops.smooth_vert(bm, verts=list(near), factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+            log(f"cut off on side {side}: a rim of {len(rim)} edges, {sum(not e.is_manifold for e in bm.edges)} bad edges left")
+    bm.to_mesh(closed)
+    bm.free()
+    p = np.array([v.co[:] for v in closed.vertices], np.float32)
 
 live_view.note("reducing the triangles")
 group = low.vertex_groups.new(name="detail")

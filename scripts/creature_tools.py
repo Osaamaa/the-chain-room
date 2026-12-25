@@ -82,3 +82,26 @@ def look_through(scene, cam):
     c.data.shift_x, c.data.shift_y = -(cam["cx"] - 512) / 1024, (cam["cy"] - 512) / 1024
     scene.camera = c
     return c
+
+
+def overlaps(uv, wide=1024):
+    """uv: (triangles, 3, 2). Which triangles lie on top of another one in the picture, and on how many pixels. There one colour wipes out the other."""
+    own, bad, pixels = np.full((wide, wide), -1), set(), 0
+    for i, t in enumerate(uv * wide):
+        (x0, y0), (x1, y1) = np.floor(t.min(0)).astype(int), np.ceil(t.max(0)).astype(int) + 1
+        x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+        a, d1, d2 = t[0], t[1] - t[0], t[2] - t[0]
+        size = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(size) < 1e-9:
+            continue
+        px, py = x + 0.5 - a[0], y + 0.5 - a[1]
+        u, v = (px * d2[1] - py * d2[0]) / size, (d1[0] * py - d1[1] * px) / size
+        inside = (u > 0.02) & (v > 0.02) & (u + v < 0.98)
+        yy, xx = y[inside] % wide, x[inside] % wide
+        before = own[yy, xx]
+        met = before[before >= 0]
+        if len(met):
+            pixels += len(met)
+            bad |= set(met.tolist()) | {i}
+        own[yy, xx] = i
+    return sorted(bad), pixels

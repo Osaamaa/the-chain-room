@@ -1,0 +1,15 @@
+{
+ "about": "How scripts/34 cleans the electric monster. Units: he stands 3.3 m tall while he is worked on (1.9 m in the game).",
+ "title": "Saeq: cleaning",
+ "bigger": [[-0.30, -9, 2.80], [0.30, 0.02, 9]],
+ "bigger_by": 1.8,
+ "detail": [
+  {"box": [[1.08, -9, -9], [9, 9, 9]], "weight": 0.35},
+  {"box": [[-9, -9, -9], [-1.08, 9, 9]], "weight": 0.35},
+  {"box": [[-0.30, -9, 2.80], [0.30, 9, 9]], "weight": 0.30},
+  {"box": [[-9, -9, -9], [9, 9, 0.24]], "weight": 0.6}
+ ],
+ "cut_off": [{"about": "the generator made a sixth finger behind the little one, on both hands", "box": [[1.36, -0.14, 1.66], [1.60, 0.06, 1.84]], "point": [1.475, -0.046, 1.75], "away": [0.354, 0.935, 0]}],
+ "margin_method": "ADD",
+ "margin": 0.0015
+}

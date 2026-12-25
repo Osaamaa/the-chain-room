@@ -55,7 +55,7 @@ def check(label, value, ok):
 
 def on_floor(goal, pose_at, only_up, lifts=None):
     """Solve a pose, then lift or lower each foot until the lowest point of its skin is on the floor. only_up[side]: a foot in the air is only stopped from going through.
-    lifts[side]: metres its lowest point has to be above the floor."""
+    lifts[side]: metres its lowest point has to be above the floor (in the air: at least)."""
     fix = {s: 0.0 for s in SIDES}
     for _ in range(3):
         out = pose_at(fix)
@@ -63,7 +63,8 @@ def on_floor(goal, pose_at, only_up, lifts=None):
         pose = {k: [["quat", *Matrix(R.tolist()).to_quaternion()]] for k, R in out.items()} | {"move": move}
         for s in SIDES:
             low = skin.follow(pose, skin.sole[s])[:, 2].min()
-            fix[s] -= min(low, 0) if only_up[s] else low - (lifts or {}).get(s, 0)
+            want = (lifts or {}).get(s, 0)
+            fix[s] -= min(low - want, 0) if only_up[s] else low - want
     return pose_at(fix)
 
 
@@ -197,7 +198,11 @@ def run(c, t):
     for bone, R in FIST.items():
         turns[bone] = mix(me.base[bone], R, c["in_fist"])
     off = {s: (t + (0 if s == "Left" else 0.5)) % 1 >= stay for s in SIDES}
-    return on_floor({"move": move}, lambda fix: me.solve(move, turns, {s: foot(s, fix[s]) for s in SIDES}, KNEE), off), move
+    clear = {}  # bare toes hang down and would drag over the floor: "clear" lifts them soon after they leave it
+    for s in SIDES:
+        u = ((t + (0 if s == "Left" else 0.5)) % 1 - stay) / air
+        clear[s] = c.get("clear", 0) * smooth(u / 0.2) * smooth((1 - u) / 0.2) if u > 0 else 0
+    return on_floor({"move": move}, lambda fix: me.solve(move, turns, {s: foot(s, fix[s]) for s in SIDES}, KNEE), off, clear), move
 
 
 def mix(a, b, share):
@@ -227,6 +232,10 @@ def hit(c, t):
     out, move = standing(k["hips_move"], turn(*k["hips_turn"]), turns, {side: (k["upper_arm"], k["forearm"])}, {side: k["heel_up"]}, {other: k["front_foot"]} if "front_foot" in k else None)
     for bone in (side + "Arm", side + "ForeArm"):
         out[bone] = mix(me.base[bone], out[bone], k["in_arm"])
+    if "hand" in c:  # an open hand that pushes instead of a fist: the wrist bends back
+        bone = side + "ForeArm"
+        out[bone] = out[bone] @ np.array(rig.turn(bone, [["twist", c.get("twist", 0) * k["in_fist"]]]).to_matrix())
+        out[side + "Hand"] = mix(me.base[side + "Hand"], np.array(rig.turn(side + "Hand", c["hand"]).to_matrix()), k["in_fist"])
     return out, move
 
 

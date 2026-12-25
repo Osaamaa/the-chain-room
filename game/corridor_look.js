@@ -14,13 +14,13 @@ const REST = colour(0.03, 0.036, 0.042); // what is left in the darkest corner, 
 const HOLDS = 0.36; // 1: paint comes off exactly as much as scripts/62 says, less: more of it holds
 const HALF = 0.55; // metres: the lamps on the ceiling are tubes, this far to both sides
 // name: colour and relief from the first room or from here, how much colour (tint), how strong the relief, how much it mirrors when one looks straight at it
-const FLAT = {
+export const FLAT = {
   tiles: { map: "tiles", tint: colour(0.74, 0.755, 0.765), bump: 1.2, shine: 0.045, kind: "TILES" },
   plaster: { map: "plaster", tint: colour(0.118, 0.122, 0.122), bump: 1.1, shine: 0.01, kind: "PLASTER" },
   ceiling: { map: "concrete", tint: colour(0.34, 0.375, 0.405), bump: 1.6, shine: 0.02, kind: "PLAIN", behind: 1.8 }, // behind: times this behind the steel gate, where the lamp is weaker
   floor: { map: "floor", tint: colour(0.72, 0.83, 0.96), bump: 1.8, shine: 0.045, kind: "FLOOR", behind: 0.62 },
 };
-const THINGS = {
+export const THINGS = {
   iron: { map: "iron", tint: colour(0.75, 0.82, 0.9), bump: 1, shine: 0.16 },
   rust: { map: "rust", tint: colour(0.8, 0.86, 0.95), bump: 2, shine: 0.12, kind: "RUST" },
   door: { map: "iron", tint: colour(1, 1, 1), bump: 1, shine: 0.1, wear: "door", kind: "DOOR" },
@@ -28,7 +28,7 @@ const THINGS = {
   signs: { map: "signs", tint: colour(0.5, 0.5, 0.5), bump: 0.6, shine: 0.016, kind: "SIGN" },
 };
 
-const vertexShader = /* glsl */ `
+export const vertexShader = /* glsl */ `
 attribute vec4 color;
 #ifdef FLAT
 attribute vec2 uv1;
@@ -70,7 +70,7 @@ vec3 gapLight(vec2 p, float soft) {
   return (vec3(0.5, 0.86, 1.0) * core * 9.0 + vec3(0.07, 0.3, 1.0) * halo * 0.3) * inside;
 }`;
 
-const lights = /* glsl */ `
+export const lights = /* glsl */ `
 uniform vec3 lamps[4], lampAt[4], also, alsoAt, rest, haze;
 uniform float lampLong[4];
 uniform vec4 top;
@@ -137,7 +137,7 @@ const end = /* glsl */ `
   #include <colorspace_fragment>
 }`;
 
-const flatShader = /* glsl */ `
+export const flatShader = /* glsl */ `
 uniform sampler2D colourMap, reliefMap, lightMap, marksMap;
 #ifdef TILES
 uniform sampler2D underMap;
@@ -251,7 +251,7 @@ void main() {
   show(colour);
 ${end}`;
 
-const thingShader = /* glsl */ `
+export const thingShader = /* glsl */ `
 uniform sampler2D colourMap, reliefMap;
 #ifndef SIGN
 uniform sampler2D wearMap;
@@ -292,10 +292,18 @@ void main() {
   #endif
   #endif
   vec2 slope = (relief.rg * 2.0 - 1.0) * bump;
+  #ifdef RIBS
+  float turns = vTile.x * RIBS, seen = clamp(1.5 - fwidth(turns) * 0.6, 0.0, 1.0); // wire or armour that is wound round and round, too fine to see from far away
+  slope.x += cos(turns) * seen;
+  colour *= 1.0 - 0.6 * (0.5 - 0.5 * sin(turns)) * mix(0.6, 1.0, seen);
+  #endif
   vec3 n = normalize((t * slope.x + s * slope.y) * inversesqrt(max(max(dot(t, t), dot(s, s)), 1e-20)) + smoothN);
   vec4 much = vLight * vLight * vLight * top;
   vec3 lit, shining;
   light(n, smoothN, v, much, relief.b, mirrors, lit, shining);
+  #ifdef COPPER
+  shining *= vTint.rgb * 5.0;
+  #endif
   show(colour * lit + shining);
 ${end}`;
 
@@ -343,7 +351,7 @@ void main() {
   #endif
 ${end}`;
 
-const plainVertex = "varying vec2 at; varying vec3 vWorld; void main() { at = uv; vec4 world = modelMatrix * vec4(position, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }";
+export const plainVertex = "varying vec2 at; varying vec3 vWorld; void main() { at = uv; vec4 world = modelMatrix * vec4(position, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }";
 
 export class CorridorLook {
   // Everything is fetched and decoded here. Nothing of it stands in the way of the game that is already running
@@ -416,6 +424,22 @@ export class CorridorLook {
     return new THREE.ShaderMaterial({ defines: { FLAT: 1, [kind]: 1 }, uniforms, vertexShader, fragmentShader: flatShader });
   }
 
+  // Behind the last door the model still has a wall and a grille across, from before there was a power room: out with it, one looks into the room now
+  openEnd() {
+    const x = new THREE.Vector3(), closes = (mesh, i) => mesh.localToWorld(x.fromBufferAttribute(mesh.geometry.attributes.position, i)).x > 19.7;
+    for (const mesh of this.parts.b.children) {
+      const { index } = mesh.geometry;
+      if (!index || mesh === this.gaps || mesh === this.field) continue;
+      const kept = [];
+      for (let i = 0; i < index.count; i += 3) {
+        const three = [0, 1, 2].map((k) => index.getX(i + k));
+        if (!three.every((p) => closes(mesh, p))) kept.push(...three);
+      }
+      if (kept.length < index.count) mesh.geometry.setIndex(kept);
+    }
+    this.field.visible = false;
+  }
+
   // What shines by itself: the gaps of the last door, the blue field behind it, and the air around the lamps
   addGlow() {
     const { b } = this.parts, add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -440,6 +464,7 @@ ${end}` }));
     this.field.rotation.y = -Math.PI / 2;
     this.field.position.set(19.975, 1.525, -9.6);
     b.add(this.gaps, this.field);
+    this.openEnd();
 
     const spots = [["first", 4.9, 3.22, -9.6], ["tube", 10, 3.22, -9.7], ["far", 15, 3.22, -9.6], ["control", 12.5, 2.4, -13.1], ["red", 3.4, 2.72, -11.2]], air = new THREE.BufferGeometry();
     air.setAttribute("position", new THREE.Float32BufferAttribute(spots.flatMap(([, ...p]) => p), 3));

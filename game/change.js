@@ -9,6 +9,7 @@ const LONG = { // seconds. swap: when the bodies change places. free: how long a
   haddad: { swap: 0.92, free: 0.5 },
   hero: { swap: 0.45, free: 0.55 },
 };
+LONG.saeq = LONG.haddad;
 LONG.watch = LONG.first; // he stays who he is, only the monster goes
 const FADE = 1.1; // seconds until the last light is gone
 const smooth = (t) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);

@@ -7,8 +7,9 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), out = join(root, "link");
 const files = [
   ...readdirSync(join(root, "game")).filter((name) => name.endsWith(".js") && !name.startsWith("test_") && name !== "models_link.js").map((name) => `game/${name}`),
-  "parts/lab_corridor.parts.json", // the corridor is built from its numbers
-  ...["models/chain_room_look", "models/lab_corridor_look"].flatMap((folder) => readdirSync(join(root, folder)).filter((name) => name.endsWith(".webp")).map((name) => `${folder}/${name}`)),
+  "parts/lab_corridor.parts.json", // the corridor and the power room are built from their numbers
+  "parts/power_room.parts.json",
+  ...["models/chain_room_look", "models/lab_corridor_look", "models/power_room_look"].flatMap((folder) => readdirSync(join(root, folder)).filter((name) => name.endsWith(".webp")).map((name) => `${folder}/${name}`)),
   ...["addons/loaders/GLTFLoader.js", "addons/utils/BufferGeometryUtils.js", "addons/utils/SkeletonUtils.js", "build/three.core.js", "build/three.module.js"].map((name) => `viewer/vendor/three/${name}`),
 ];
 const LICENCE = "viewer/vendor/three/LICENSE.txt"; // a host goes by the ending of a name
@@ -23,7 +24,7 @@ files.push(LICENCE);
 cpSync(join(root, "game/models_link.js"), join(out, "game/models.js"));
 
 // Models: the text form of glTF, their pictures as files of their own. Every number is compared with the .glb.
-for (const name of ["chain_room", "hero", "haddad", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor"]) {
+for (const name of ["chain_room", "hero", "haddad", "saeq", "chain_room_look/props", "chain_room_look/room", "lab_corridor_look/corridor", "power_room_look/room"]) {
   const file = readFileSync(join(root, `models/${name}.glb`)), long = file.readUInt32LE(12), gltf = JSON.parse(file.subarray(20, 20 + long)), data = file.subarray(28 + long);
   const views = gltf.bufferViews, bytes = (view, from) => from.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength), before = gltf.accessors.map((a) => bytes(views[a.bufferView], data));
   (gltf.images ?? []).forEach((image, i) => {

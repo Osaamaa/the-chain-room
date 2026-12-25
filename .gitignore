@@ -15,6 +15,7 @@ models/work/*/facing.npy
 models/work/*/wrinkles.npy
 models/work/*/shift_*.npy
 models/work/h*/*.png
+models/work/saeq/*.png
 models/work/*/big.glb
 models/work/chain_room/light_raw_draft.npz
 

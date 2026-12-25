@@ -18,13 +18,14 @@ from mathutils.bvhtree import BVHTree
 
 sys.stdout.reconfigure(line_buffering=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from creature_tools import blur, save_px
+from creature_tools import blur, overlaps, save_px
 from rig_tools import PREFIX, Rig
 
 name = sys.argv[sys.argv.index("--") + 1]
 WORK, began, failures = os.path.abspath(os.path.join("models", "work", name)), time.time(), []
 plan = json.load(open(os.path.join("parts", name + ".light.json"), encoding="utf-8"))
 SIZE, rig = plan["picture"], Rig(name)
+REACH = plan.get("reach", 0.012)  # how far from the light skin the full one is looked for: less than the thickness of a fin
 log = lambda text: print(f"RESULT {text}  [{time.time() - began:.0f} s]")
 
 
@@ -132,13 +133,42 @@ head_faces = slots == [m.name for m in mesh.materials].index(plan["head_material
 middles = np.array([p.center[:] for p in mesh.polygons])
 face = (head_faces | (len(SKINS) == 1)) & ((middles > low_box) & (middles < high_box)).all(1)
 bpy.context.tool_settings.mesh_select_mode = (False, False, True)
-for pick in (face, ~face):  # the face gets pieces of its own, so it can have more pixels
+
+
+def unwrap(pick, bend=1.15):
     mesh.vertices.foreach_set("select", np.zeros(len(mesh.vertices), bool))
     mesh.edges.foreach_set("select", np.zeros(len(mesh.edges), bool))
     mesh.polygons.foreach_set("select", pick)
     bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.0, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=bend, island_margin=0.0, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def pack():
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="SCALED", margin=0.0008, shape_method="CONVEX")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def corners():
+    uv = np.empty(len(mesh.loops) * 2, np.float32)
+    mesh.uv_layers["game"].uv.foreach_get("vector", uv)
+    return uv.reshape(-1, 3, 2)
+
+
+for pick in (face, ~face):  # the face gets pieces of its own, so it can have more pixels
+    unwrap(pick)
+for bend in (0.5, 0.2):  # a thin fold can land on itself: those triangles get pieces of their own
+    pack()
+    folded, _ = overlaps(corners())
+    log(f"{len(folded)} triangles lie on top of each other in the picture")
+    if not folded:
+        break
+    pick = np.zeros(len(mesh.polygons), bool)
+    pick[folded] = True
+    unwrap(pick, bend)
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.select_all(action="SELECT")
@@ -150,10 +180,9 @@ uv = uv.reshape(-1, 2)
 uv[np.repeat(head_faces, 3)] *= plan.get("head_bigger", 1)
 uv[np.repeat(face, 3)] *= plan["face_bigger"]
 mesh.uv_layers["game"].uv.foreach_set("vector", uv.ravel())
-bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.uv.select_all(action="SELECT")
-bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="SCALED", margin=0.0008, shape_method="CONVEX")
-bpy.ops.object.mode_set(mode="OBJECT")
+pack()
+folded, shared = overlaps(corners())
+check("triangles on top of each other in the picture", f"{len(folded)}, {shared} pixels", shared < 30)
 for u in old:
     mesh.uv_layers.remove(mesh.uv_layers[u])
 uv = np.empty(len(mesh.loops) * 2, np.float32)
@@ -201,7 +230,7 @@ def bake(kind, colour, from_full=True):
             sources[part].select_set(True)
         target.select_set(True)
         bpy.context.view_layer.objects.active = target
-        more = dict(use_selected_to_active=True, cage_extrusion=0.012, max_ray_distance=0.04) if from_full else dict(use_selected_to_active=False)
+        more = dict(use_selected_to_active=True, cage_extrusion=REACH, max_ray_distance=REACH * 10 / 3) if from_full else dict(use_selected_to_active=False)
         bpy.ops.object.bake(type=kind, margin=0, use_clear=False, **more)
     nodes.remove(node)
     a = np.empty(SIZE * SIZE * 4, np.float32)

@@ -54,6 +54,9 @@ class Lamps {
   }
 }
 
+// On his knees (1) the shins lie behind him. On the way there and back he squats: knees forwards, on his toes. Radians each bone adds to the one above it
+const squat = (k) => Math.sin(Math.PI * k), KNEEL = { UpLeg: (k) => -1.05 * squat(k), Leg: (k) => 1.5 * k + 1.35 * squat(k), Foot: (k) => 2.5 * k * k - 1.5 * k - 0.1 * squat(k) };
+
 export class Creature {
   constructor({ scene: model, animations }, { jump } = {}) {
     this.body = new THREE.Group();
@@ -92,8 +95,9 @@ export class Creature {
     // The back bends for a low blow, and turns first when he turns: bow and look are the shares of each bone
     this.waist = Object.entries({ Spine: [1 / 3, 0.08], Spine1: [1 / 3, 0.1], Spine2: [1 / 3, 0.12], Neck: [0, 0.22], Head: [0, 0.22] }).map(([name, [bow, look]]) => ({ bone: model.getObjectByName(`mixamorig${name}`), bow, look })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
     // Knocked back: he folds up like a pocket knife. Radians for each bone, more than 0 = forwards and down
-    this.fold = Object.entries({ LeftUpLeg: -0.85, RightUpLeg: -0.65, LeftLeg: 0.6, RightLeg: 0.75, LeftArm: -0.95, RightArm: -0.8 }).map(([name, much]) => ({ bone: model.getObjectByName(`mixamorig${name}`), much, arm: { LeftArm: 1, RightArm: -1 }[name] ?? 0 })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
+    this.fold = Object.entries({ LeftUpLeg: -0.85, RightUpLeg: -0.65, LeftLeg: 0.6, RightLeg: 0.75, LeftArm: -0.95, RightArm: -0.8, LeftFoot: 0, RightFoot: 0 }).map(([name, much]) => ({ bone: model.getObjectByName(`mixamorig${name}`), much, kneel: KNEEL[name.replace(/Left|Right/, "")], arm: { LeftArm: 1, RightArm: -1 }[name] ?? 0 })).map((part) => ({ ...part, clip: part.bone.quaternion.clone() }));
     this.curl = 0; // how much of that is seen
+    this.knees = 0; // 1 = he is on his knees: the shins lie behind him. lowest() says how far the body has to come down for it
     this.hands = null; // (arm) => { at, much } or null: a place a wrist has to be at
     this.mixer = new THREE.AnimationMixer(model);
     const action = (name) => animations.some((clip) => clip.name === name) && this.mixer.clipAction(animations.find((clip) => clip.name === name));
@@ -181,18 +185,25 @@ export class Creature {
   foldUp() {
     const { arms, out } = this.jump, swings = Math.abs(arms) + Math.abs(out) > 0.01;
     for (const part of this.fold) part.clip.copy(part.bone.quaternion);
-    if (this.curl < 0.01 && !swings) return;
+    if (this.curl < 0.01 && !swings && !this.knees) return;
     this.body.updateMatrixWorld(true);
     axis.set(-1, 0, 0).applyQuaternion(this.body.quaternion);
     way.set(0, 0, -1).applyQuaternion(this.body.quaternion);
-    for (const { bone, much, arm } of this.fold) {
-      if (!arm && this.curl < 0.01) continue;
+    for (const { bone, much, arm, kneel } of this.fold) {
+      if (!arm && this.curl < 0.01 && !(kneel && this.knees)) continue;
       bone.parent.getWorldQuaternion(above);
-      bent.setFromAxisAngle(axis, much * this.curl - (arm ? arms : 0));
+      bent.setFromAxisAngle(axis, much * this.curl + (kneel && this.knees ? kneel(this.knees) : 0) - (arm ? arms : 0));
       if (arm && swings) bent.multiply(aside.setFromAxisAngle(way, arm * out));
       bone.quaternion.premultiply(above).premultiply(bent).premultiply(above.invert());
       bone.updateMatrixWorld(true);
     }
+  }
+
+  // How high the lowest joint of his legs is over the floor, metres, without the flesh around it
+  lowest() {
+    let low = Infinity;
+    for (const { bones } of this.feet.both) for (const [i, flesh] of [[1, 0.06], [2, 0.07], [3, 0.03]]) low = Math.min(low, bones[i].getWorldPosition(point).y - flesh);
+    return low;
   }
 
   // Bring a wrist to a place, as far as the arm reaches. much: 0 = where the clip has it, 1 = all the way

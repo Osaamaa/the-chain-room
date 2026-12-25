@@ -74,6 +74,7 @@ export function charge(context, out, start, long, to) {
 
 // The bodies change places
 export function flash(context, out, start, to) {
+  if (to === "saeq") SCENE.zap(context, out, start + 0.04, 0.8);
   if (to !== "haddad") {
     air(context, out, start, "lowpass", [5200, 300], 0.7, [[0.012, 0.6], [0.5, 0.0001]]);
     tone(context, out, start, "sine", [150, 60], [[0.008, 0.6], [0.3, 0.0001]]);
@@ -187,6 +188,38 @@ export const SCENE = {
     for (const detune of [-9, 8]) tone(context, out, start, "sawtooth", [58, 74], [[0.2, 0.12], [2.45, 0.12], [2.75, 0.0001]], detune);
     for (const detune of [-6, 7]) tone(context, out, start, "triangle", [176, 224], [[0.2, 0.09], [2.45, 0.09], [2.75, 0.0001]], detune);
     for (let i = 0; i < 9; i++) clink(context, out, start + 0.15 + i * 0.28, 380 + Math.random() * 140, 0.16, 0.08);
+  },
+  buzz(context, out, start, hard) { // the water gets ready: a hum that climbs, 0.8 seconds
+    for (const detune of [-7, 9]) tone(context, out, start, "sawtooth", [100, 200], [[0.1, 0.05 * hard], [0.75, 0.14 * hard], [0.82, 0.0001]], detune);
+    tone(context, out, start, "square", [400, 1200], [[0.3, 0.012 * hard], [0.78, 0.05 * hard], [0.82, 0.0001]]);
+  },
+  crackle(context, out, start, hard) { // the water is live, one second
+    for (const detune of [-12, 12]) tone(context, out, start, "sawtooth", [100, 100], [[0.02, 0.16 * hard], [0.85, 0.12 * hard], [1, 0.0001]], detune);
+    for (let i = 0; i < 16; i++) air(context, out, start + i * 0.058 + Math.random() * 0.04, "bandpass", [2500 + Math.random() * 4500, 1800], 1.5, [[0.002, (0.5 + 0.7 * Math.random()) * hard], [0.03 + 0.03 * Math.random(), 0.0001]]);
+  },
+  zap(context, out, start, hard) { // one spark
+    air(context, out, start, "highpass", [6500, 1400], 0.8, [[0.002, 0.9 * hard], [0.06, 0.35 * hard], [0.3, 0.0001]]);
+    tone(context, out, start, "sawtooth", [1900, 90], [[0.002, 0.34 * hard], [0.22, 0.0001]]);
+    tone(context, out, start, "square", [120, 70], [[0.003, 0.3 * hard], [0.28, 0.0001]]);
+  },
+  powerdown(context, out, start) { // a big machine runs down
+    for (const detune of [-8, 9]) tone(context, out, start, "sawtooth", [210, 26], [[0.04, 0.2], [1.1, 0.14], [1.9, 0.0001]], detune);
+    tone(context, out, start, "triangle", [620, 60], [[0.04, 0.22], [1.7, 0.0001]]);
+    clink(context, out, start, 300, 0.4, 0.5);
+    tone(context, out, start + 1.5, "sine", [110, 38], [[0.005, 0.6], [0.4, 0.0001]]);
+  },
+  glass(context, out, start) { // thick glass bursts, and the pieces rain down
+    air(context, out, start, "highpass", [2200, 5200], 0.6, [[0.001, 1], [0.1, 0.4], [0.55, 0.0001]]);
+    tone(context, out, start, "sine", [170, 50], [[0.003, 0.7], [0.3, 0.0001]]);
+    for (let i = 0; i < 22; i++) clink(context, out, start + 0.03 + 1.1 * Math.random() ** 1.6, 1900 + Math.random() * 3200, 0.1 + 0.14 * Math.random(), 0.12);
+  },
+  wake(context, out, start) { // his lines light up one after the other
+    for (let i = 0; i < 9; i++) tone(context, out, start + i * 0.15, "triangle", [165 * 2 ** (i / 5), 172 * 2 ** (i / 5)], [[0.02, 0.2], [0.34, 0.0001]]);
+    for (const detune of [-8, 8]) tone(context, out, start, "sawtooth", [55, 220], [[0.3, 0.05], [1.4, 0.15], [1.7, 0.0001]], detune);
+    SCENE.zap(context, out, start + 1.45, 0.5);
+  },
+  steps(context, out, start) { // boots, far away and coming closer
+    for (let i = 0; i < 12; i++) SCENE.land(context, out, start + 0.4 + i * 0.31 + Math.random() * 0.03, 0.1 + 0.025 * i);
   },
   ding(context, out, start, hard) {
     for (const [note, late] of [[1318, 0], [1760, 0.09], [2637, 0.18]]) tone(context, out, start + late, "sine", [note, note * 0.999], [[0.004, 0.2 * hard], [0.5, 0.0001]]);

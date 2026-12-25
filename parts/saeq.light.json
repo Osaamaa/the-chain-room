@@ -1,0 +1,12 @@
+{
+ "about": "How scripts/50 makes the light copy for the game. Metres in the 3.3 m working size. One skin: no head of its own, no shoes.",
+ "real_height": 1.9,
+ "triangles": {"body": 14000},
+ "keep_face": {"box": [[-0.20, -0.50, 2.88], [0.20, -0.12, 3.18]], "share": 0.8},
+ "keep_strength": 0.0003,
+ "keep_hands": 0.5,
+ "keep_joints": 0.5,
+ "picture": 2048,
+ "reach": 0.003,
+ "face_bigger": 1.6
+}

@@ -51,10 +51,46 @@
 | المكان | الحالة | فيه إيه |
 |---|---|---|
 | ممر المعمل | مبني بالصناديق الرمادية، مستني رأي أسامة | بخار، محبس، باب صغير، دراع، بوابة صلب، باب أخير |
-| أوضة الكهربا | اقتراح، لسه ما اتبنتش | الوحش التاني (الصاعق) محبوس فيها، والمعمل كله شغّال على كهربته: اللمبات والبوابات والإنذار. لما يتحرر النور يقطع |
+| أوضة الكهربا | مبنية بالصناديق الرمادية واللغز شغّال كله (2026-12-25)، بمجسم بسيط مكان الصاعق، مستنية رأي أسامة | الوحش التاني (الصاعق) محبوس فيها، والمعمل كله شغّال على كهربته: اللمبات والبوابات والإنذار. لما يتحرر النور يقطع |
 | السلم والفتحة اللي فوق | مقفولة دلوقتي | الطلعة للعالم المفتوح، بعدين |
 
 **الحراس (فكرة أسامة، لسه ما اتقررتش):** ناس المعمل اللي حابسين الوحوش. الاقتراح إنهم يظهروا بعد أوضة الكهربا، والبطل يستخبى منهم أو يواجههم بالهدّاد. محتاجين شكل وحركات وطريقة يشوفوا بيها اللاعب ويطاردوه، ونتفق الأول بيعملوا إيه لما يمسكوه.
+
+## أوضة الكهربا والصاعق (الفكرة اتوافق عليها 2026-12-25، والتفاصيل اقتراح)
+
+المخطط: `renders/power_room/plan.svg` (من `scripts/66_draw_power_room.mjs`). الأرقام في `parts/power_room.parts.json`. التجربة: http://localhost:8123/game/?power الأوضة 14 × 12 × 6 متر، ورا الباب الأزرق في آخر الممر. كل المقاسات والأوقات تخمين لحد ما أسامة يلعبها رمادي.
+
+**الحكاية:** الصاعق محبوس في كبسولة إزاز في النص. تلات كابلات بتسحب كهربته لتلات مولّدات، وهي اللي مشغّلة المعمل كله. هو مش بيهاجم زي الهدّاد: تعبان وبيضعف، والخطر من الكهربا نفسها.
+
+**اللغز:**
+
+1. **الأرض:** المية اللي على الأرض بتتكهرب: حوالي 3 ثواني أمان، وبعدها ومضة وصوت تحذير، وبعدها ثانية كهربا. اللي يتمسك فيها بيترمي لورا، ومحدش بيموت. السجاد العازل أمان دايمًا.
+2. **التلات مولّدات، بأي ترتيب:** (1) عليه غطا صلب، الهدّاد بس يكسره. (2) دراعه في ممر عرضه متر، الولد بس يدخله. (3) دراعه فوق منصة 1.4 متر، والولد ينط على صندوق معدن وبعدها عليها. مع كل واحد يقف: تلت المية يبقى أمان، وتلت النور يطفي.
+3. **الضلمة:** المولّد التالت يقف، فالمعمل كله يضلم ومايفضلش غير نور طوارئ أحمر وخطوط الصاعق. الكبسولة كانت بتفتح بالكهربا، فالهدّاد يكسر إزازها.
+4. **الإنقاذ:** الصاعق يقع ونوره بيموت. الولد يقرّب الساعة منه بزرار Use وتديله شحنة، فخطوطه تنوّر واحد ورا التاني ويقف. يبص للولد ويدخل الساعة، والنقطة التانية تنوّر.
+5. **أول استخدام:** باب الخروج كهربته مقطوعة. اللاعب يتحوّل للصاعق ويضرب الفيشة فالباب يفتح. بعده صوت خطوات وكشافات: الحراس جايين. To be continued.
+
+**الصاعق في اللعب:**
+
+| | الولد | الهدّاد | الصاعق |
+|---|---|---|---|
+| الطول | 1.65 متر | 2.4 متر | 1.9 متر |
+| السرعة | 3.6 م/ث | 1.8 م/ث | 5 م/ث |
+| زرار Hit | لكمة | ضربة تكسر | شرارة لحد 4 متر على أقرب حاجة كهربا |
+| يقدر على | الأماكن الضيقة والنط | البخار والحيطان | الأبواب والماكينات والمية المكهربة |
+| ما يقدرش على | الحاجات التقيلة | الأبواب الصغيرة | يكسر حاجة |
+
+**اختيار الوحش:** زرار Transform يحوّل للوحش المختار. 1 و2 على الكيبورد يختاروا، وعلى الموبايل زرار صغير فوق Jump مكتوب عليه اسم الوحش المختار ويتبدّل باللمس. اسم الصاعق في اللعبة دلوقتي Saeq، اسم مؤقت.
+
+**الحجم:** أول تحميل وصل 9.8 ميجا والحد 10، فالأوضة والصاعق ينزلوا واللاعب في الممر. الصاعق 15,000 مثلث بالكتير. نور خطوطه من الكود، فيقدر يزيد ويضعف.
+
+**ترتيب الشغل:**
+
+1. صورة شكل الصاعق من ChatGPT (نص 6)، وأسامة يوافق عليها، وبعدها وقفة البناء (نص 7).
+2. الأوضة صناديق رمادية، واللغز شغّال فيها بمجسم بسيط مكان الصاعق (اتبنت 2026-12-25). أسامة يلعبها.
+3. مجسم الصاعق: المولّد، تنضيف، عضم، حركات (واقف، تعبان، بيمشي، بيجري، شرارة).
+4. صورة شكل الأوضة من ChatGPT على صورة من جوه اللعبة، وبعدها الشكل النهائي.
+5. الحراس.
 
 ## الوحوش العشرة
 
@@ -191,4 +227,84 @@ Keep from the attached grey picture, exactly: the camera, the perspective, and t
 - Between them: a small dark red metal sign with white letters, exactly this text: SUBJECT 02 MOVED TO POWER ROOM
 
 No people, no creatures, no other text, no logos. Landscape 16:9.
+```
+
+### 6. الصاعق: الشكل (2026-12-25، محادثة جديدة)
+
+```
+Realistic creature concept for a video game, an original design that does not resemble any existing cartoon, film, comic or game character.
+
+A tall, lean humanoid creature from space, 1.9 m tall, two arms and two legs. It was kept in a laboratory as a living battery: it looks exhausted but proud, and dangerous when it is awake.
+
+Body: long strong legs built for running, narrow waist, wide shoulders, slightly bent forward. Long arms, big hands with five separate fingers and blunt fingertips.
+Skin: smooth, dark blue-black and slightly wet, like a moray eel, with a paler grey-blue belly and throat. Real skin with fine wrinkles at the joints and a few round scars on the chest and upper arms, where cables were attached.
+Under the skin: thin branching lines like lightning, glowing pale electric blue. They start at the chest and run along the arms, legs and neck.
+Head: smooth and long, no hair, no horns, no ears, two narrow bright blue eyes, a wide closed mouth, a short low fin from the forehead to the neck.
+Clothes: only a simple worn dark grey wrap around the hips, close to the body.
+No armour, no weapon, no cables, no sparks or lightning in the air, nothing in the hands.
+
+Look: realistic, like a modern open-world game. Not a cartoon, not anime.
+Full body from head to feet, standing, three-quarter front view.
+Plain light grey background, soft even light. No text, no logos.
+```
+
+الشكل اللي عجب أسامة (2026-12-25): `references/saeq/look.webp`.
+
+### 7. الصاعق: وقفة البناء (في نفس المحادثة، الخطوة الجاية)
+
+```
+Keep exactly the same creature: same head, face, fin, skin, scars, blue lines and hip wrap. Change only the pose, so it can be turned into a 3D model.
+Same three-quarter front view, standing straight, calm face, mouth closed, head level.
+Both arms straight and raised away from the body at 45 degrees, clear empty space between each arm and the body.
+Hands open and empty, palms facing down, all five fingers spread and not touching each other.
+Legs apart with clear space between them, knees almost straight, both feet flat on the ground.
+The hip wrap stays close to the body and ends at mid-thigh, nothing hanging between the legs.
+The blue lines are painted on the skin in flat pale blue: no glow, no haze, no light on the skin around them.
+Full body, nothing cropped. Plain light grey background, soft even light, no shadows. No text.
+```
+
+### 8. أوضة الكهربا (2026-12-25)
+
+الأوضة اتبنت بالصناديق الرمادية الأول. الصور من جوه اللعبة في `references/power_room/`، وأماكن الكاميرا في `cameras.json`. الصور اللي هترجع تتحفظ هناك باسم `look_1` و`look_2`.
+
+الصورة الأولى (في محادثة جديدة، مع `references/power_room/room_1.png` و`references/lab_corridor/look_1.png`):
+
+```
+I'm attaching two pictures.
+Picture 1 is a plain grey view of a room in my video game. Its shapes and places are final.
+Picture 2 is the finished look of the corridor that leads into it.
+
+Paint the room of picture 1 as a finished game environment, with the same mood and realism as picture 2. It is the power room of the same secret underground laboratory: a creature was locked in the glass capsule and used as a living battery.
+
+Keep from picture 1, exactly: the camera, the perspective, and the place, shape and size of everything: walls, ceiling, the round ceiling lamps, the capsule with its thick column, the three generators, the platform and the box next to it, the red gate, the blue socket on the far wall, the five rubber mats, the edge of the water and the three cables on the floor. The thin grid lines are only for measuring, leave them out. Do not add doors, windows, stairs, pipes on the floor or machines, or anything that changes the shape of the room.
+
+Materials:
+- Walls: dirty white tiles up to shoulder height, some cracked or missing, bare stained concrete above them, rust runs, a few burn marks from electricity. Flat cable trays close to the walls and the ceiling.
+- Floor: worn grey concrete. The dark blue area is shallow, still, dark water that mirrors the lamps.
+- Mats: thick black rubber with small ribs, lying dry above the water, each with a worn yellow and black striped edge.
+- Cables: three thick armoured power cables from the capsule to the generators. Light blue electricity glows through gaps in them.
+- Capsule, in the middle: round heavy steel base and steel cap with bolts and copper rings, thick slightly dirty safety glass between them, empty inside, with a faint blue light. Dark steel column with cable bundles up to the ceiling.
+- Generators: old heavy industrial machines, chipped grey-blue paint, cooling ribs, bolts, and a big copper coil drum lying on top.
+- Generator 1, on the left: its front is closed by a rusty orange steel cover made of 4 x 3 big riveted plates.
+- Generator 3, in the back: it stands on a dark steel platform. Next to the platform is a worn yellow steel box. In front of the generator is a lever with an orange knob that shines.
+- Far wall: a closed steel security gate, dark red chipped paint, thick horizontal ribs. Left of it a square blue steel socket with a round copper contact.
+- Signs: metal, white letters, exactly these texts: GENERATOR 1 on the left one, GENERATOR 3 on the one in the back. The two signs at the right edge are cut off by the edge of the picture, as in picture 1: GENERATOR 2, and below it, orange, LEVER IN THE GAP BEHIND.
+
+Light: cold white light from the round lamps in metal cages, dark corners, blue light from the capsule and the cables on the water. The way through the room must stay easy to see: mats, water edge and levers clearly visible.
+Realistic, like a modern video game. No people, no creatures, no lightning in the air, no other text, no logos. Landscape 16:9.
+```
+
+الصورة التانية (في نفس المحادثة، مع `references/power_room/room_2.png`):
+
+```
+Same room, same materials, same light and same realism as the picture you just made. The camera now stands at the other end, next to the red gate, and looks back to the entrance.
+Keep from the attached grey picture, exactly: the camera, the perspective, and the place, shape and size of everything. The thin grid lines are only for measuring, leave them out.
+
+- Left: generator 2, the same kind of old machine as the others, without a cover. Between it and the wall on the left is a narrow gap, just wide enough for a boy. A small lamp on the wall lights the gap.
+- Orange metal signs with white letters, exactly these texts: LEVER 2 ▼ high on the left wall, and ← LEVER BEHIND with GENERATOR 2 below it on the side of generator 2.
+- On the floor along the entrance wall: small worn yellow arrows, painted on, that lead to the gap.
+- Far wall: the wide open doorway to the corridor, with a heavy dark blue steel frame. The corridor behind it is the one from the first picture 2: dark, white tiles, a weak red light at its end.
+- Right: generator 1 with its orange cover of 4 x 3 plates and the sign GENERATOR 1. In front of it, at the edge of the picture, the worn yellow steel box.
+
+No people, no creatures, no lightning in the air, no other text, no logos. Landscape 16:9.
 ```
