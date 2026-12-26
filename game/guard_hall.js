@@ -2,9 +2,10 @@
 // hall_look.js lays the finished look on top of them, after the one of the power room.
 // The gate at its end has no power, a hand lever in the far corner opens it, and between them a guard walks his round (guard.js). His torch lights
 // up exactly what he sees, with the shadows of the blocks and lockers. The hero has to stay out of it: the baton stuns him, and he wakes up
-// in the passage. Haddad only gets numb for a moment and knocks the guard down, Saeq takes the current from his torch and his baton.
+// in the passage. The monsters are the end of the guard: one blow of Haddad, or one shock of Saeq, and he falls and never gets up again (stays_down).
 import * as THREE from "three";
 import { GreyPlace, at, boxOf, smooth } from "./grey.js";
+import { asLine } from "./ground.js";
 import { Guard } from "./guard.js";
 import { HallLook, beam } from "./hall_look.js";
 
@@ -206,7 +207,7 @@ void main() {
     gate.goal = gate.high;
     this.watch = 1.3;
     sound.play("motor", 0.15);
-    this.answer("The gate is going up! He has heard that too.", 3.5);
+    this.answer(guard.gone ? "The gate is going up!" : "The gate is going up! He has heard that too.", 3.5);
     guard.hear(this.player.position, 99);
   }
 
@@ -223,11 +224,12 @@ void main() {
     if (form === "haddad") {
       guard.knock(player.position);
       sound.play("thud");
-      this.answer(`He is down! He will be on his feet again in ${Math.round(this.plan.guard.down)} seconds.`, 3);
+      if (guard.gone) sound.play("zap", 0.12), sound.play("powerdown", 0.5);
+      this.answer(guard.gone ? "He is down, and he will not get up again." : `He is down! He will be on his feet again in ${Math.round(this.plan.guard.down)} seconds.`, 3);
       return true;
     }
     if (guard.awake && guard.mode !== "chases") guard.last.copy(player.position), guard.spot();
-    this.answer("His vest takes the blow. That is a job for Haddad.", 3);
+    this.answer(guard.numbers.stays_down ? "His vest takes the blow. One hit from a monster is the end of him." : "His vest takes the blow. That is a job for Haddad.", 3);
     return false;
   }
 
@@ -236,7 +238,7 @@ void main() {
     this.guard.short();
     this.sound.play("powerdown", 0.05);
     this.shake(0.3);
-    this.answer(`His torch and his baton are dead, for ${Math.round(this.plan.guard.dark)} seconds.`, 3.5);
+    this.answer(this.guard.gone ? "The shock goes right through him. He will not get up again." : `His torch and his baton are dead, for ${Math.round(this.plan.guard.dark)} seconds.`, 3.5);
   }
 
   // The guard has seen the player, or has given up looking for him
@@ -254,7 +256,7 @@ void main() {
       sound.play("zap");
       guard.short();
       this.shake(0.5);
-      return this.answer("The baton only feeds him! Now the guard stands in the dark.", 3.5);
+      return this.answer(guard.gone ? "The baton only feeds him, and its current strikes back. The guard will not get up again." : "The baton only feeds him! Now the guard stands in the dark.", 3.5);
     }
     if (player.form === "haddad") {
       if (player.stun > 0 || this.changing()) return;
@@ -304,6 +306,16 @@ void main() {
     if (player.form === "haddad" ? fast > 0.5 : fast > 2.3) guard.hear(player.position, player.form === "haddad" ? hears.haddad : hears.run);
   }
 
+  // Whoever lies here for good is something to step over, like a chain on the floor: a line from his head to his boots
+  layDown() {
+    const { guard, lines } = this, lies = guard.gone && guard.mode === "down" && guard.time > 1.5;
+    if (lies === Boolean(this.body)) return;
+    if (!lies) return lines.splice(lines.indexOf(this.body), 1), (this.body = null);
+    const { Head, Spine2, Hips, LeftFoot, RightFoot } = guard.figure.bones, spot = ({ bone }) => bone.getWorldPosition(new THREE.Vector3()).setY(0.05);
+    this.body = Object.assign(asLine([spot(Head), spot(Spine2), spot(Hips), spot(LeftFoot).add(spot(RightFoot)).multiplyScalar(0.5)], 0.17), { refresh() {} });
+    lines.push(this.body);
+  }
+
   // Everything in here is as it was before anybody came, for tests and for /game/?guard
   begin() {
     this.began = true;
@@ -324,6 +336,7 @@ void main() {
     if (this.began && !this.done) {
       if (!this.hidden) this.listen();
       guard.update(dt);
+      this.layDown();
     }
     if (hand.on && !hand.lever.pull && player.busy === null) hand.lever.mesh.rotation.x += (hand.lever.towards * -0.12 - hand.lever.mesh.rotation.x) * (1 - Math.exp(-dt * 8)); // somebody let go of it too early
     this.moveLever(hand.lever);

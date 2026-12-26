@@ -15,7 +15,7 @@
     "hears": { "run": 4.5, "haddad": 7, "land": 5, "blow": 9, "note": "metres. Who walks softly is not heard" },
     "chase": { "knows": 0.9, "looks": 3.4, "note": "seconds: how long he still knows the way after he lost sight, and how long he looks round at the last place" },
     "baton": { "from": 0.6, "lift": 0.38, "hits": 0.85, "rest": 0.8, "again": 1.6, "again_haddad": 2.8, "note": "metres between the two bodies when he lifts it and when it still hits, and seconds" },
-    "down": 9, "dark": 10
+    "stays_down": true, "down": 9, "dark": 10, "ends": "stays_down: one blow of Haddad or one shock, and he never gets up again. false: he gets up after so many seconds (down), and has his current back after so many (dark)"
   },
   "route": [
     { "at": [41.2, 10.4] }, { "at": [41.2, 5.4], "looks": 1.2 }, { "at": [48.7, 5.4] }, { "at": [48.7, 10.4], "looks": 1.6 },

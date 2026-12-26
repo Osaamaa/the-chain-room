@@ -157,7 +157,7 @@ async function loadRoom() {
       showForm();
     },
   });
-  hall = power.next = new GuardHall(hallPlan, { ...shared, power, watchman, solids, pushOut, wakeHero, makeShadow, closeWheel: () => wheel.close(), form: () => FORMS[player.form], creature: me, changing: () => change.on });
+  hall = power.next = new GuardHall(hallPlan, { ...shared, power, watchman, solids, lines, pushOut, wakeHero, makeShadow, closeWheel: () => wheel.close(), form: () => FORMS[player.form], creature: me, changing: () => change.on });
 }
 
 // The gate of the corridor has fallen. Nobody sees the first room again, so it costs nothing any more

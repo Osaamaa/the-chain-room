@@ -35,7 +35,7 @@ export function faults(note) {
   if (hall.caught && player.form !== "hero") note("somebody else was caught");
   if (guard.power > 0.5 && !guard.awake && guard.mode === "dark" && guard.time > 0.4 && guard.time < 9) note("the torch shines without current");
   if (solids.includes(guard.solid) !== guard.awake && guard.mode !== "dark" && !hall.touches(guard)) note(`${guard.mode}, and bodies ${guard.awake ? "go through him" : "bump into him"}`);
-  if (!player.thrown && !body.jump.stage && Math.abs(body.body.position.y - p.y) > 0.12) note("does not stand on the floor");
+  if (!player.thrown && !body.jump.stage && Math.abs(body.body.position.y - p.y) > (hall.body?.far(p.x, p.z) < 1.2 ? 0.24 : 0.12)) note("does not stand on the floor");
 }
 
 const many = (out) => (what) => (out.bad[what] = (out.bad[what] ?? 0) + 1);
@@ -67,8 +67,21 @@ export function caught(times = 12, seed = 1, dt = 1 / 60) {
   return out;
 }
 
-// Haddad waits for the guard and hits him, from all sides. How often does he fall, and does he come back on his feet?
-export function knocks(times = 10, seed = 2, dt = 1 / 60) {
+// After the end: he lies still, without light, hears and sees nothing, and is in nobody's way
+function lies_for_good(note) {
+  const { x, z } = guard.position;
+  if (!guard.gone || guard.mode !== "down") note(`not gone: ${guard.mode}`);
+  if (guard.lies < 0.95) note("he does not lie");
+  if (guard.power) note("his torch shines");
+  if (solids.includes(guard.solid)) note("bodies bump into him");
+  if (hall.plugs().length) note("a spark can still find him");
+  guard.hear(player.position, 99), guard.short(), run(0.5);
+  if (guard.mode !== "down" || guard.position.x !== x || guard.position.z !== z) note("he moved");
+}
+
+// Haddad waits for the guard and hits him, from all sides. How often does he fall, and does he stay down (stays) or come back on his feet?
+export function knocks(times = 10, seed = 2, dt = 1 / 60, stays = true) {
+  guard.numbers.stays_down = stays;
   become("haddad");
   const chance = dice(seed), out = { fell: 0, numb: 0, blows: 0, up: 0, bad: {} }, note = many(out);
   for (let i = 0; i < times; i++) {
@@ -89,14 +102,16 @@ export function knocks(times = 10, seed = 2, dt = 1 / 60) {
     if (guard.mode !== "down") { note(`he stands, ${guard.mode}`); continue; }
     out.fell++;
     for (let t = 0; t < 10.5; t += dt) step(dt), faults(note);
-    if (guard.awake && !guard.lies) out.up++;
+    if (stays) lies_for_good(note);
+    else if (guard.awake && !guard.lies) out.up++;
     else note("he stays down");
   }
   return out;
 }
 
 // Saeq and his spark, and what the baton does to him
-export function sparks(times = 10, seed = 3, dt = 1 / 60) {
+export function sparks(times = 10, seed = 3, dt = 1 / 60, stays = true) {
+  guard.numbers.stays_down = stays;
   become("saeq");
   const chance = dice(seed), out = { dark: 0, by_baton: 0, back: 0, tries: 0, bad: {} }, note = many(out);
   for (let i = 0; i < times; i++) {
@@ -110,12 +125,61 @@ export function sparks(times = 10, seed = 3, dt = 1 / 60) {
     out.dark++, (out.by_baton += waits);
     run(1), guard.power && note("the torch still shines");
     if (guard.look()) note("he sees without light");
+    if (stays) {
+      for (let t = 0; t < 10; t += dt) step(dt), faults(note);
+      lies_for_good(note);
+      if (player.stun) note("Saeq is numb");
+      continue;
+    }
     let back = false;
     for (let t = 0; t < 10; t += dt) step(dt), faults(note), (back ||= guard.awake && guard.power === 1);
     if (back) out.back++;
     else note("he stays dark");
     if (player.stun) note("Saeq is numb");
   }
+  return out;
+}
+
+// He lies there for good, and everybody walks over him from all sides. deepest: how far a foot goes into the line through his body (cm), per body the
+// share of the pictures in which it does, and how long the longest way over him takes
+export function over(times = 8, seed = 5, dt = 1 / 60) {
+  guard.numbers.stays_down = true;
+  const chance = dice(seed), out = { bad: {}, forms: {} }, note = many(out);
+  for (const form of ["hero", "haddad", "saeq"]) {
+    const row = (out.forms[form] = { ways: 0, stuck: 0, longest: 0, deepest: 0, inside: 0 });
+    let pictures = 0;
+    become(form);
+    for (let i = 0; i < times; i++) {
+      place(41, -7.9), seat(48.7 + chance() * 3, chance() < 0.5 ? -5.4 : -10.4, chance() * 6.28, 9);
+      i % 2 ? guard.short() : guard.knock({ x: guard.position.x + chance() - 0.5, z: guard.position.z + chance() - 0.5 });
+      run(3);
+      if (!hall.body || !game.lines.includes(hall.body)) { note("nothing to step over"); continue; }
+      const hips = guard.figure.hips.getWorldPosition(new THREE.Vector3()), side = i % 4 < 2 ? 1 : -1, from = hips.x + side * 2.2;
+      place(from, hips.z, side > 0 ? Math.PI / 2 : RIGHT);
+      look.yaw = side > 0 ? Math.PI / 2 : RIGHT, (input.x = 0), (input.y = i % 3 ? 1 : 0.4);
+      let t = 0;
+      for (; t < 9 && (player.position.x - hips.x) * side > -1.8; t += dt) {
+        step(dt), faults(note);
+        for (const f of BODY[form].feet.both) {
+          const at = f.bones[2].getWorldPosition(new THREE.Vector3()), far = hall.body.far(at.x, at.z);
+          pictures++;
+          if (far < 0 && at.y < 0.2) row.inside++, (row.deepest = Math.max(row.deepest, round(-far * 100)));
+        }
+      }
+      still();
+      row.ways++, (row.longest = Math.max(row.longest, round(t)));
+      if (t >= 9) { // by him, or by something that stands there anyway? The same way once more without him
+        const at = [round(player.position.x), round(player.position.z), round(hips.x), round(hips.z)], line = game.lines.splice(0);
+        place(from, hips.z, look.yaw), (input.y = i % 3 ? 1 : 0.4);
+        for (t = 0; t < 9 && (player.position.x - hips.x) * side > -1.8; t += dt) step(dt);
+        still(), game.lines.push(...line);
+        t >= 9 ? (row.wall = (row.wall ?? 0) + 1) : (row.stuck++, (row.where = at));
+      }
+    }
+    row.inside = round((100 * row.inside) / Math.max(1, pictures));
+  }
+  place(41, -7.9), guard.reset(), run(0.1);
+  if (hall.body || game.lines.length) note("the line stays without him");
   return out;
 }
 
@@ -255,6 +319,7 @@ export function wander(steps = 6000, seed = 1, form = "hero", open = false) {
     if (guard.mode !== was_mode) (was_mode = guard.mode), guard.mode === "down" ? out.down++ : guard.mode === "dark" ? out.dark++ : guard.mode === "chases" ? out.chases++ : 0;
     out.x = [Math.min(out.x[0], player.position.x), Math.max(out.x[1], player.position.x)];
     out.time[player.form] = (out.time[player.form] ?? 0) + 1;
+    if (guard.gone && guard.time > 4) guard.reset(), (out.ends = (out.ends ?? 0) + 1); // or there is nobody left to meet
     faults((what) => ((out.bad[what] = (out.bad[what] ?? 0) + 1), out.first.length < 6 && out.first.push([i, what, round(player.position.x), round(player.position.z), guard.mode, round(guard.position.x), round(guard.position.z)])));
     if (player.position.x < 36 || hall.done) (hall.done = false), (moved = true), place(41 + chance() * 5, chance() < 0.5 ? -5.4 : -10.4, chance() * 6.28); // he is here to meet the guard
   }
@@ -269,6 +334,8 @@ export function moves(dt = 1 / 60) {
   const { figure } = guard, bones = Object.entries(figure.bones).filter(([name]) => !/Hand.+/.test(name)), out = {}, bad = {}, p = new THREE.Vector3(), skins = [];
   figure.body.traverse((o) => o.isSkinnedMesh && skins.push(o));
   let was = null, before = null, soles = null, share = 0;
+  const { stays_down } = guard.numbers;
+  guard.numbers.stays_down = false; // first everything he can do
   const watch = (name, seconds) => {
     const row = (out[name] ??= { lowest: 9, fastest: 0, jerk: 0, slides: [] });
     for (let t = 0; t < seconds; t += dt) {
@@ -293,6 +360,10 @@ export function moves(dt = 1 / 60) {
   fresh(56, -7.9, Math.PI / 2), place(47, -7.9), guard.spot(), watch("chases and strikes", 3);
   fresh(50, -7.9, 0), guard.knock({ x: 50, z: -9.5 }), watch("falls", 1.4), watch("lies", 3), watch("gets up", 4.55), watch("stands again", 1.5);
   fresh(50, -7.9, 0), guard.short(), watch("shivers", 1.6);
+  guard.numbers.stays_down = true; // and now his end
+  fresh(50, -7.9, 0), guard.knock({ x: 50, z: -9.5 }), watch("the end: a blow", 2.4), watch("lies for good", 3);
+  fresh(50, -7.9, 0), guard.short(), watch("the end: a shock", 3);
+  guard.numbers.stays_down = stays_down;
   guard.reset();
   for (const row of Object.values(out)) {
     const s = row.slides.sort((a, b) => a - b);

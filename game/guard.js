@@ -8,6 +8,7 @@ import { GuardBody, LIES } from "./guard_body.js";
 
 const DOWNWARDS = 0.07; // radians: the torch points a little to the floor
 const WINDS = 32; // radians a second faster every second: how his turns begin and end
+const SHOCK = 0.8, DIES = 0.9; // seconds he stands and shakes before he falls, and seconds his lights flicker after a blow, when it is the end of him (stays_down)
 const SWEEP = 0.95; // radians he turns his chest to each side when he looks round
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)), mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t)), smooth = (t) => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t));
@@ -72,7 +73,7 @@ export class Guard {
   // Back on his round, as if nothing had been. stop: which place of it he has just reached
   reset(stop = this.first) {
     const from = this.route[stop % this.route.length].at, to = this.route[(stop + 1) % this.route.length].at;
-    Object.assign(this, { mode: "walks", time: 0, clock: 0, stop: (stop + 1) % this.route.length, pause: 0, notice: 0, seen: 0, knows: 0, gaze: 0, turn: Math.atan2(from.x - to.x, from.z - to.z), blow: null, wait: 0, lies: 0, power: 1, shakes: 0, planned: 0, aim: 0, spin: 0, quick: 0 });
+    Object.assign(this, { mode: "walks", time: 0, clock: 0, stop: (stop + 1) % this.route.length, pause: 0, notice: 0, seen: 0, knows: 0, gaze: 0, turn: Math.atan2(from.x - to.x, from.z - to.z), blow: null, wait: 0, lies: 0, power: 1, shakes: 0, planned: 0, aim: 0, spin: 0, quick: 0, hurt: 0 });
     this.aim = this.turn;
     this.figure.calmDown();
     this.position.copy(from);
@@ -82,6 +83,7 @@ export class Guard {
     this.pose(0);
   }
 
+  get gone() { return this.numbers.stays_down && !this.awake; } // he will not get up again
   get awake() { return this.mode !== "down" && this.mode !== "dark"; }
   get says() { return !this.awake ? null : this.mode === "chases" ? "!" : this.mode === "walks" ? null : "?"; }
   get yaw() { return this.turn + this.gaze; }
@@ -131,15 +133,21 @@ export class Guard {
     const { x, z } = this.position;
     this.turn = this.aim = Math.atan2(x - from.x, z - from.z); // he looks at whoever it was, and falls on his back
     this.velocity.set(x - from.x, 0, z - from.z).setLength(4.6);
+    this.last.copy(from).y = 0;
+    this.fall();
+  }
+
+  fall() {
+    if (this.awake) this.hurt = 0;
     this.go("down");
     Object.assign(this, { blow: null, notice: 0, seen: 0, knows: 0, gaze: 0 });
-    this.last.copy(from).y = 0;
     this.stand(false);
   }
 
-  // The current leaves his torch and his baton
+  // The current leaves his torch and his baton. When it is the end of him, it goes through him first
   short() {
-    if (this.mode === "down") return;
+    if (this.mode === "down" || this.gone) return;
+    this.hurt = 0;
     this.go("dark");
     Object.assign(this, { blow: null, notice: 0, seen: 0, knows: 0 });
   }
@@ -215,7 +223,9 @@ export class Guard {
   // ---------------------------------------------------------------- every picture
   update(dt) {
     const { numbers, hall } = this, { sees, speed, turn, chase } = numbers, { player } = hall;
+    if (this.gone && this.mode === "down" && this.time > 4) return; // he lies there, and nothing about him changes any more
     this.time += dt;
+    this.hurt += dt;
     this.clock += dt;
     this.wait = Math.max(0, this.wait - dt);
     this.seen = this.look();
@@ -258,11 +268,12 @@ export class Guard {
     } else if (this.mode === "chases") this.hunt(dt);
     else if (this.mode === "down") {
       this.velocity.multiplyScalar(Math.exp(-dt * 3.2));
-      if (this.time > numbers.down) this.go("looks");
+      if (this.time > numbers.down && !this.gone) this.go("looks");
     } else if (this.mode === "dark") {
       this.halt(dt);
       this.gazeTo(0.5 * Math.sin(this.time * 3), dt);
-      if (this.time > numbers.dark) this.go("looks");
+      if (this.gone) this.time > SHOCK && this.fall();
+      else if (this.time > numbers.dark) this.go("looks");
     }
     if (this.awake && !hall.touches(this)) this.stand(true); // back on his feet, as soon as nobody stands where he stands
 
@@ -270,6 +281,10 @@ export class Guard {
     const t = this.time, dies = this.mode === "dark", back = numbers.dark - 0.7;
     this.power = !dies ? 1 : t < 0.35 ? Number(Math.sin(t * 55) > 0.2) : t > back && (t - back) % 0.3 < 0.1 ? 0.7 : 0;
     this.shakes = dies ? 1 - smooth((t - 0.5) / 0.6) : 0;
+    if (this.gone) { // a blow of Haddad breaks his baton, and its current goes through him too
+      if (this.mode === "down") this.power = this.hurt === this.time && t < DIES ? Number(Math.sin(t * 55) > 0.2) : 0;
+      this.shakes = 1 - smooth((this.hurt - SHOCK) / 0.9);
+    }
     this.steer(dt);
     this.pose(dt, this.move(dt));
   }
@@ -299,13 +314,13 @@ export class Guard {
   pose(dt, speed = 0) {
     const { figure, hall, mode, turn } = this;
     figure.body.rotation.y = turn;
-    const boot = figure.act(dt, { speed, gaze: this.gaze, tense: mode !== "walks", knocked: mode === "down" ? this.time : null, long: this.numbers.down, shivers: this.shakes, time: this.clock, way: { aim: this.aim, spin: this.spin, later: this.later, will: Math.hypot(this.velocity.x, this.velocity.z) } });
+    const boot = figure.act(dt, { speed, gaze: this.gaze, tense: mode !== "walks", knocked: mode === "down" ? this.time : null, long: this.gone ? Infinity : this.numbers.down, shivers: this.shakes, time: this.clock, way: { aim: this.aim, spin: this.spin, later: this.later, will: Math.hypot(this.velocity.x, this.velocity.z) } });
     if (boot) hall.sound.play("boot", 0, hall.loud(this.position, mode === "chases" ? 16 : 11));
     this.lies = figure.lies;
     figure.eye(this.eye);
     this.ray.set(-Math.sin(this.yaw), -Math.tan(DOWNWARDS), -Math.cos(this.yaw)).normalize(); // steady, whatever his chest does: the light is what he sees
     if (mode === "down" || figure.own) this.ray.lerp(figure.ray(v), figure.own).normalize(); // but when he falls it goes with him
-    figure.shine(this.power, mode === "chases" ? 1.9 + 0.7 * Math.sin(this.clock * 47) : 0.9);
+    figure.shine(this.power, this.gone ? 3 : mode === "chases" ? 1.9 + 0.7 * Math.sin(this.clock * 47) : 0.9);
     this.sign.show(this.says);
     this.sign.position.y = 2.2 - figure.body.position.y;
     const { box, centre } = this.solid, { x, z } = this.position, r = this.form.radius;
