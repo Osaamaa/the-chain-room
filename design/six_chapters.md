@@ -8,6 +8,8 @@ Everything is in this file: how to work, how to build and render in Blender, all
 
 You already made the pictures, the room plans, the texts and ten props for my game **The Chain Room**. Now I want you to turn all of it into the finished game: six chapters and the ending. Use everything you made. Do not start a new design.
 
+**The most important rule: the phone comes first.** Most people will play this game on a phone, and it must be the best experience there. Design every room, puzzle, button, text and camera for a phone and two thumbs first. After that make it good for the laptop too. If something is only good on a laptop, it is not finished. All rules for the phone are in Part 2, under "The phone comes first".
+
 **What I want from you**
 
 1. Build every monster, person, room and thing in **Blender**, from the pictures you made, as good as you can.
@@ -16,7 +18,7 @@ You already made the pictures, the room plans, the texts and ten props for my ga
 4. Make it playable **alone** and **with one friend**. These are two different stories in the same rooms. Both are told here to the very end.
 5. Make it funny, warm and exciting. In the friend story the two players must really need each other.
 6. Make each chapter harder than the one before.
-7. Keep the game as light as possible. It must run on a normal laptop and on a phone.
+7. Keep the game as light as possible. It must run smoothly on a normal phone that is a few years old, and on a normal laptop.
 
 **What you have**
 
@@ -47,7 +49,7 @@ Then read `Read first.txt`, `Contents.csv` and `Picture index.csv`, open every p
 **How to work**
 
 - Work on **one chapter at a time**, in the order of this file. Finish it, test it, render it, show me, and stop. When I write **NEXT**, go on.
-- In every chapter: grey boxes and puzzle first, then the models, then light and surface, then sound, then both stories tested from start to end.
+- In every chapter: grey boxes and puzzle first, and play them with touch buttons in phone size before you make anything beautiful. Then the models, then light and surface, then sound, then both stories tested from start to end.
 - If this file and your older puzzle text disagree, this file wins. Exact positions of objects are in `02 Rooms/<room>/Room.json` and `Layout.svg`. They were never tested in the game, so test them and move things when a body does not fit.
 - If something cannot be done, tell me what and why. Never say that something is finished when you did not run it.
 - The budget is zero. Use only free tools. Ask me before you use anything that costs money.
@@ -116,30 +118,92 @@ Sada is "she". All the other monsters are "he". Monsters never speak. They answe
 
 ## Controls
 
-These keys are already in the game. Do not change them.
+These controls are already in the game. Keep them, and add the helps for the phone from Part 2.
 
-| Action | Keyboard and mouse | Phone |
+| Action | Phone | Keyboard and mouse |
 |---|---|---|
-| Move, look | W A S D, mouse | Left stick, drag on the right side |
-| Walk softly | Shift | Push the stick lightly |
-| Jump | Space | Jump |
-| Hit, or the power of the monster | Left click | Hit |
-| Use | F | Use |
-| Open the watch and choose a monster | E, or the numbers 1 to 0 | Change |
-| Sound on and off | M | Button at the top |
+| Move, look | Left stick, drag on the right side | W A S D, mouse |
+| Walk softly | Push the stick lightly | Shift |
+| Jump | Jump | Space |
+| Hit, or the power of the monster | Hit | Left click |
+| Use | Use | F |
+| Open the watch and choose a monster | Change | E, or the numbers 1 to 0 |
+| Sound on and off | Button at the top | M |
 
 New, only in the friend story:
 
-| Action | Keyboard | Phone | What happens |
+| Action | Phone | Keyboard | What happens |
 |---|---|---|---|
-| **Two taps** | T | Tap | You tap your watch twice. Your friend's watch shakes and shows where you are and what you look at, also through walls |
-| **Give** | G | Give | The monster you have chosen flies as a small light to your friend's watch. If you carry something (a key, bread), you throw that instead |
-| **Help up** | Hold F next to a friend who is down | Use | He is back on his feet after 2 seconds |
-| **High five** | H | Five | If he answers within 3 seconds, both watches flash. If not, you stand there with your hand in the air |
+| **Two taps** | Tap | T | You tap your watch twice. Your friend's watch shakes and shows where you are and what you look at, also through walls |
+| **Give** | Give | G | The monster you have chosen flies as a small light to your friend's watch. If you carry something (a key, bread), you throw that instead |
+| **Help up** | Use | Hold F next to a friend who is down | He is back on his feet after 2 seconds |
+| **High five** | Five | H | If he answers within 3 seconds, both watches flash. If not, you stand there with your hand in the air |
 
 ---
 
-# Part 2. Blender, renders and a light game
+# Part 2. The phone, Blender, renders and a light game
+
+## The phone comes first
+
+**The screen**
+- The phone is held sideways: this is the main way to play. Held upright the game must still work, with the buttons in other places. When somebody turns the phone, nothing jumps and nothing is lost.
+- Nothing important lies under the camera hole, the round corners or the bar at the bottom of the phone.
+- No scrolling, no zooming and no text selection by accident while one plays. If the phone allows full screen, offer it. If not, the game must fit anyway.
+- Letters are never smaller than 16 pixels. One short line at a time. White on a dark strip, so that one can read it in the sun.
+- Everything the player needs must be big enough and bright enough to see on a small screen. Dark rooms need brighter edges on a phone: test the power room, the silent chamber and the fallen tunnel with the screen at half brightness.
+
+**Two thumbs**
+- At most **four big round buttons** at the right: Hit, Use, Change, Jump. At least 56 pixels wide, 12 pixels apart. The one that is useful right now glows. Buttons that do nothing here are not shown.
+- The stick appears where the left thumb lands. A light push walks softly. Also give a small **Quiet** button above the stick that keeps him walking softly, because that is hard with a thumb.
+- The power of the monster aims by itself at the nearest thing that makes sense. Nobody has to aim exactly with a thumb.
+- No puzzle needs three fingers. No puzzle needs "hold this button and press that one with the same hand".
+- For every "hold" there is a setting "press once to hold, press again to let go".
+- The watch opens as a ring of round pictures, small enough to see the room, big enough for a thumb. With ten monsters: slide the thumb along the ring and let go. The last two monsters can be swapped with one quick tap.
+- The camera helps: it turns slowly to where he runs, and shows the next goal when nobody touches the screen. Speed of looking can be changed.
+- A small shake of the phone for blows, taps and falls, on phones that can do it. It can be switched off.
+- Time limits are 25% longer on a phone.
+
+**What changes in the rooms on a phone**
+
+| Place | On the phone |
+|---|---|
+| Guard's hall | The Quiet button. A big, clear sign at the edge of the screen shows where the guard is looking |
+| Speed tunnel | Khatef runs by himself after the white line. The thumb only steers left and right |
+| Deep shaft | The stick climbs. The camera stands further away, so that the thumb does not hide the way |
+| Pump hall | The stick swims, two buttons for up and down. The pumps glow big and one after the other |
+| Furnace hall | One tap lifts the shield, one tap lowers it |
+| Silent chamber | The pale lines of Sada's call are thicker. The phone shakes lightly near a hole |
+| Acid store | Tap on the friend to throw. Akkal's mouth is a big target |
+| Fallen tunnel | Tap on the soft patch to dig. Shaking warns of falling stones |
+| Control centre | The false fight has only two big buttons: Swing and Fall |
+| The way up | Before each pair the watch shows the two monsters that were used last, so changing is quick |
+
+**With a friend on the phone**
+- "Play with a friend" gives a link with one button to copy it. The friend taps on it in a chat, and is in the room. No account and no download, if that is possible.
+- A phone and a laptop can play together, and nobody has a disadvantage.
+- Next to the small picture of the friend sits one big round button: **Two taps**. The buttons for Give and high five appear only when they are useful.
+- Both must be able to play without speaking and without writing.
+- When the internet is gone for a few seconds (lift, train), the game waits up to 30 seconds and goes on where it was.
+
+**Everyday life with a phone**
+- A call comes, or somebody looks at another app: the game stops at once and goes on in the same place later, also when the phone has thrown the page away. Save at each door and after each big step of a puzzle.
+- One room takes 3 to 6 minutes, so that one can play a room on the bus. The start screen says **Continue** first.
+- Sound starts with the first tap. Everything also works on silent: each sound that matters has a light or a sign.
+- The phone must not get hot. Do not draw more than 60 pictures a second, draw fewer while a menu is open, and offer "save battery" with 30.
+
+**Numbers for the phone** (goals, please measure them)
+
+| What | Goal |
+|---|---|
+| From the tap on the link to playing, on normal mobile internet | 10 seconds |
+| First download | 4 MB |
+| A new room with its monster | 2.5 MB |
+| Triangles on screen in the new rooms | 70,000 |
+| Draws for one picture | 60 |
+| Pictures in the memory of the phone | 100 MB |
+| Speed | 60 pictures a second on a new phone, never under 30 on one that is four years old |
+
+Use the small `_small` pictures and the automatic sharpness that the game already has. The game was never tried on a real phone, only in phone size on a computer. **A phone size on a computer is not a phone.** You cannot hold my phone, so after each chapter give me a test link and a list of ten short things to try on it, and wait for my answer before you call the chapter finished.
 
 ## How to build the bodies
 
@@ -171,7 +235,8 @@ Render with Cycles, with real materials and noise removal, 1920 x 1080 or larger
 | Every monster and person | Front, side, back, three-quarter; the face close; one power pose; one picture beside your concept picture |
 | Every room | From the entrance and from the far end, each beside your concept picture; one from above without the roof; one of the most exciting moment with the characters in it |
 | Every thing | One three-quarter picture |
-| Every chapter | A title picture, 16:9 for laptops and 9:16 for phones |
+| Every chapter | A title picture: 9:16 and wide 19.5:9 for phones, 16:9 for laptops |
+| Every room and monster | One picture out of the running game in phone size, with the touch buttons on it |
 | Opening and ending, both stories | Every shot as a finished render, then the film |
 
 Show me the picture and your render side by side. Write what is still different. Fix it at most three times, then show me and ask.
@@ -179,6 +244,8 @@ Show me the picture and your render side by side. Write what is still different.
 ## Keep it light
 
 The four finished places set the measure. All their packed models and pictures together are only 4.6 MB. New rooms must be just as careful.
+
+These are the outer limits, for a laptop. The goals for the phone above are lower.
 
 | What | Limit |
 |---|---|
@@ -396,7 +463,7 @@ Shutter or fan: back to START, still as Khatef. Fall in the shaft: back to the l
 ## Finished when
 - Khatef's run feels fast and is still easy to steer. No foot slides.
 - The dash can be done by a normal player in at most four tries.
-- The camera stays calm on the wall and on the ceiling, also in phone size.
+- The camera stays calm on the wall and on the ceiling, above all on a small phone screen.
 - With a friend, the shutters react at once for the one who presses and look right for the one who runs.
 
 ---
@@ -853,18 +920,20 @@ The night guard who writes the notes and drinks coffee in the kitchen is not one
 5. The end, both endings, the credits.
 6. Opening films, title pictures, start screen, app icon, posters.
 7. The monster fight.
-8. One full test of both stories from the first second to the last, on a laptop and in phone size.
+8. One full test of both stories from the first second to the last: first on phones, then phone with laptop, then on laptops.
 
 **After each chapter send me exactly this:**
 
 - The renders from Part 2: your concept picture and your Blender render side by side.
 - A short film of the chapter alone, and one with two players side by side.
+- A test link for my phone, and ten short things to try on it.
 - What works, what does not work yet, what you had to change and why.
 - The numbers: megabytes, triangles, pictures a second, on which device.
 - The files: the `.blend` files, the packed models, and the code.
 
 **Before you call a chapter finished, check:**
 
+- **Is it really good on a phone, with two thumbs, held sideways, without sound?** This question comes first.
 - Can one play it from start to end in both stories, three times in a row?
 - What happens if the player does everything in the wrong order? Can he ever get stuck?
 - What happens if one of the two friends stands still, runs away, or closes the window?

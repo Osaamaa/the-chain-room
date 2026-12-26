@@ -7,7 +7,7 @@ Game building: https://x.com/rewind02/status/2110309991919853638
 
 ## The game (decided by Osama 2026-12-24)
 
-- A web game: one link that works on a laptop and on a phone. Every room, menu and control must work on both.
+- A web game: one link that works on a laptop and on a phone. Every room, menu and control must work on both. The phone comes first (Osama, 2026-12-26): most people will play it on a phone, so it has to be the best experience there.
 - Realistic look, not cartoon.
 - An original hero with a wrist device that turns him into monsters. Inspired by Ben 10, but no copied names, looks or logos.
 - Every action needs a keyboard and mouse control and a touch control.
