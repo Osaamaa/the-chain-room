@@ -25,7 +25,7 @@ You already made the pictures, the room plans, the texts and ten props for my ga
 **What you have**
 
 - **Everything you made is in this file in your sandbox: `/root/The-Chain-Room-Complete.zip`** (sandbox:/root/The-Chain-Room-Complete.zip). All the data and the story that we agreed on are in it: 279 files in six folders.
-- The game: https://github.com/Osaamaa/the-chain-room (three.js, plain JavaScript, no build step). Read `CLAUDE.md` first: it says how everything was made and what was measured. Four places, the boy, Haddad, Saeq and the guard are finished there.
+- The game: https://github.com/Osaamaa/the-chain-room (three.js, plain JavaScript, no build step). Read `CLAUDE.md` first: it says how everything was made and what was measured. Four places, the boy, Haddad, Saeq and the guard are finished there. **If you cannot open the link,** I attach the same game as `the-chain-room-for-chatgpt.zip`: unpack it, run `node viewer/serve.mjs`, and open http://localhost:8123/game/. If you have neither the link nor the file, tell me before you start.
 
 **First step, before anything else: unpack the file and look at all of it.**
 

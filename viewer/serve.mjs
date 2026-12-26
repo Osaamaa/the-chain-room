@@ -13,7 +13,7 @@ const PORT = WIFI ? 8124 : 8123;
 const HOME = /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/; // addresses that exist only inside a home network
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const allowed = WIFI
-  ? [...["game", "viewer/vendor", "models/play", "models/chain_room_look", "models/lab_corridor_look", "models/power_room_look"].map((folder) => join(root, folder) + sep), ...["lab_corridor", "power_room", "guard_hall"].map((name) => join(root, "parts", `${name}.parts.json`))]
+  ? [...["game", "viewer/vendor", "models/play", "models/chain_room_look", "models/lab_corridor_look", "models/power_room_look", "models/guard_hall_look"].map((folder) => join(root, folder) + sep), ...["lab_corridor", "power_room", "guard_hall"].map((name) => join(root, "parts", `${name}.parts.json`))]
   : ["viewer", "models", "game", "parts"].map((folder) => join(root, folder) + sep);
 const types = {
   ".html": "text/html; charset=utf-8",
