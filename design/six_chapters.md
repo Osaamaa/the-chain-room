@@ -10,6 +10,8 @@ You already made the pictures, the room plans, the texts and ten props for my ga
 
 **The most important rule: the phone comes first.** Most people will play this game on a phone, and it must be the best experience there. Design every room, puzzle, button, text and camera for a phone and two thumbs first. After that make it good for the laptop too. If something is only good on a laptop, it is not finished. All rules for the phone are in Part 2, under "The phone comes first".
 
+**The second rule: the monsters are the heart of the game.** Their skin, their bones, their movement and their superpowers must be very realistic, and each one must be a joy to play. Part 14 is a whole book about them. Read it before you build the first body, and give this the most time.
+
 **What I want from you**
 
 1. Build every monster, person, room and thing in **Blender**, from the pictures you made, as good as you can.
@@ -214,7 +216,7 @@ There are eleven bodies to make: Khatef, Motasalleq, Ghawwas, Modarra, Sada, Akk
 3. Set the real height from the table in Part 1. Feet on the floor, origin between the feet, metres, looking to -Y.
 4. Close holes, reduce triangles, unwrap, and bake colour and fine wrinkles from the detailed shape into two pictures: colour and normal.
 5. Give him bones with the same names as the finished bodies in the repo, at most 4 bones for each point. Five separate fingers. Test hands, shoulders, knees and hips in extreme poses.
-6. Clips for every body: stand, walk, run, turn, jump, land, use, his power, his scared waiting in the cage, his rescue, going into the watch. **People must move like people:** use free recordings of real movement, as for the finished guard.
+6. Details, extra bones, clips and the stages of each power are in Part 14, for every monster. **People must move like people:** use free recordings of real movement, as for the finished guard.
 7. Check in numbers: feet do not slide or sink, no jerk where a clip starts again, no hand goes through the body.
 
 ## How to build the rooms
@@ -916,7 +918,7 @@ The night guard who writes the notes and drinks coffee in the kitchen is not one
 1. Unpack the package, send me the list, wait for **NEXT**.
 2. Run the finished game, play the four finished places, tell me what you saw. Wait for **NEXT**.
 3. Two players in the chain room, in two windows. This comes first, because everything else depends on it.
-4. Chapter 1, both stories. Then chapter 2, 3, 4, 5, 6, one after the other.
+4. Chapter 1, both stories. Then chapter 2, 3, 4, 5, 6, one after the other. In each chapter build the new monsters first and let me play with them in the empty test room (Part 14), then the rooms.
 5. The end, both endings, the credits.
 6. Opening films, title pictures, start screen, app icon, posters.
 7. The monster fight.
@@ -938,9 +940,187 @@ The night guard who writes the notes and drinks coffee in the kitchen is not one
 - What happens if the player does everything in the wrong order? Can he ever get stuck?
 - What happens if one of the two friends stands still, runs away, or closes the window?
 - Is each thing the player needs visible from where he needs it?
+- Does each new monster feel different from all others, does he move like a real animal with real weight, and is his power fun even without a puzzle?
 - Is there a moment in this chapter that makes people laugh, and one where two people need each other?
 - Is it harder than the chapter before, and still fair?
 
 If you have to choose between "more" and "better", choose better. If a room is boring, tell me and suggest one change. But the story, the ten monsters, the two endings and the two taps stay as they are.
 
-**Start now with step 1.**
+---
+
+# Part 14. The monster book: skin, bones, movement, power
+
+This part is the heart of the game. People will remember the monsters, not the doors. Each one must look alive, move like a real animal with real weight, and feel **completely different** to play. Take your time here. A monster is finished when somebody runs around with him for five minutes, without any task, just because it is fun.
+
+## Rules for all ten
+
+**Skin and details**
+- Every scar, spot and fold from the picture must be on the model, in the same place. They tell his story. Compare picture and render from the same camera.
+- Eyes decide if he is alive: wet shine, a separate eyeball, lids that close, pupils that get smaller in light. He blinks every 3 to 6 seconds, never regularly. He looks at things before he goes there.
+- Skin is not one colour: thinner and redder at ears, hands and nose, darker in folds, shiny where it is wet, dusty at the feet. Bake pores and wrinkles into the normal picture.
+- The cloth around the hips moves a little later than the body.
+
+**Bones**
+- Same bone names as the finished bodies in the repo (they have 65 joints with all fingers), so the code can use them. Add only the extra bones named below, at most 14 for each monster.
+- Shoulder blades, collar bones and spine (at least three bones) must move, or the arms look glued on. Add twist bones in the forearm and the upper arm, so that the skin does not wring like a towel.
+- At most 4 bones for each point of skin. Test 20 extreme poses for each monster: arms up, deep squat, twist, fist, wide jaw, everything his power needs. Knees, elbows, armpits and hips must keep their volume. Show me these poses as one render sheet.
+- Muscles and belly may bulge: use a few correction shapes for the most important pose, not for everything.
+
+**Movement**
+- Study films of the real animal named below before you animate. Use free recordings of people as the base for walking, then change timing, weight and posture until nobody sees a human in a costume.
+- Weight is timing. Heavy bodies start late, stop late, and the ground answers. Light bodies start at once and touch the ground only for a moment.
+- Every movement has a preparation, the movement itself, and a settling after it. Hips first, then chest, then shoulders, then arms, then hands. Never all at the same time.
+- Feet do not slide (under 1 cm), do not sink (under 1 cm), and find the step, the edge and the slope. Use the foot code that is already in the game.
+- Three different ways of standing for each one, so that he never looks like a machine when he waits.
+- **Hands are never dead.** Fingers move a little in every clip.
+- Clips each monster needs: three times standing, walk, run, start, stop, turn on the spot, turn while running, jump, land softly, land hard, use a lever, his power (all stages), a blow, being hit, being tired, eating bread, being afraid in the cage, being freed, going into the watch, coming out of it, and one funny movement that only he has.
+- Mix clips softly (0.15 to 0.25 seconds). When the player presses a button, the body must answer **within 0.1 seconds**, at least with the shoulders and the head. A beautiful movement that comes too late feels bad.
+
+**The power**
+
+Every power has the same four stages, so that it feels strong and clear:
+1. **Get ready** (0.1 to 0.4 seconds): the body pulls itself together, a sound rises, the light on his skin changes.
+2. **The moment:** one short, strong picture. The game may stand still for 0.05 seconds. The camera moves a little, the phone shakes.
+3. **The world answers:** dust, sparks, waves, cracks, swinging lamps, a guard who turns round. Something in the room must change every time, even when the player hits nothing important.
+4. **Afterwards:** he breathes, shakes his hand, looks at what he has done.
+
+- Each power is **useful in a puzzle, useful against a guard, and useful for nothing but fun.**
+- Each power is easy on the first try and has one trick that good players find out. The trick is never explained.
+- Each monster has a clear weakness, so that the player wants to change to another one.
+- Changing in the middle of a movement keeps the speed: Khatef runs, changes, and Haddad arrives like a train. This must work with all pairs.
+
+**Coming out of the watch** takes 0.8 seconds, and each one does it his own way. The first time with every monster gets 3 seconds and a small camera ride: the player looks at his new hands, moves the fingers, and the boy says a line.
+
+## 1. Haddad, the wall breaker (finished, make him richer)
+
+- **Real animals:** old elephant, gorilla. **Details:** cracked grey-brown hide, small tired amber eyes, one curved horn and one broken short, marks of the cuffs on wrists and ankles.
+- **Extra bones:** jaw, belly, two for the heavy cloth.
+- **Movement:** slow start, big swing of the shoulders, knuckles almost touch the floor. Dust falls from the ceiling when he runs. He walks around small things and pulls his elbows in at doors.
+- **Power, the blow (is in the game):** 1.9 seconds long, lands after 0.72 seconds, 1.76 m in front of him. Walls break into real pieces that fly away from the fist. New: he can **push, lift and hold**. While he holds a door, his arms shake more and more, and one sees veins and hears his breath.
+- **Trick:** hit at the end of a run, and the blow goes through two walls.
+- **Weakness:** does not fit through small doors, everybody hears him.
+- **Only he:** when he has broken something small by accident, he tries to put it together again.
+
+## 2. Saeq, the electric one (finished, make him richer)
+
+- **Real animals:** sea snake, electric eel, a tired cat. **Details:** smooth dark skin with blue lines under it, which are brighter towards the hands before a spark.
+- **Extra bones:** jaw, throat, two for the ridge on the head.
+- **Movement:** almost without a sound, long low steps, 5 m/s. His fingers feel for current. He leans towards lamps like a cat towards a stove.
+- **Power, the spark:** up to 4 m, jumps to the nearest electric thing. The line of light looks different each time and really lights up the walls. Lamps nearby flicker. New: hold Hit for 1 second, and the spark jumps on to a second and a third thing.
+- **Trick:** in wet places the spark runs over the water and reaches everything that stands in it.
+- **Weakness:** one blow is enough for him. After three big sparks his lines are pale for 4 seconds.
+- **Only he:** when he laughs, all lamps in the room laugh with him.
+
+## 3. Khatef, the runner
+
+- **Real animals:** greyhound, cheetah. **Details:** very short copper-red fur, dark stripes on thighs and forearms, ribs and long muscles under the skin, yellow-green eyes, ears folded back, old scars of straps at both ankles, bare grey soles.
+- **Extra bones:** two for each ear, one for the ribcage (breath), one for each long tendon at the heel.
+- **Movement:** he can never stand quite still: weight from foot to foot, ears turn. In the run he leans forward, the spine bends and stretches like a bow, and for a moment both feet are in the air. In a curve he leans up to 35 degrees. When he stops, he slides 1.5 m, low, with one hand on the floor.
+- **Power, the dash:** from 0 to 9 m/s in 0.4 seconds. The camera drops back and lower, the picture gets a little wider, lamps become lines, wind in the ears, dust behind him. Papers, chains and cloth fly up where he passes. He runs over water and over live floor for 1 second before he sinks in.
+- **Trick:** press Jump at the end of a slide, and he keeps his speed round the corner. Good players never stop.
+- **Weakness:** cannot stop quickly. Runs into walls, sits down, looks around to see who saw it. No strength.
+- **Only he:** when the player does nothing, he runs one round through the room and is back in the same place, a little out of breath.
+
+## 4. Motasalleq, the climber
+
+- **Real animals:** gecko, tree frog, orangutan. **Details:** fine grains on the skin, moss green with uneven pale yellow bands, cream belly, golden eyes with upright pupils, burn scar on the left shoulder, ten round pads that really press flat.
+- **Extra bones:** one for each of the ten finger pads, one for the throat, one for the lower back.
+- **Movement:** on the ground a bit awkward, on tiptoe. On the wall he is at home: always three limbs hold while one moves. The hand searches, the pad touches with the edge, rolls flat, and sticks with a soft sound. It comes off from the fingertips. The belly stays close to the wall, the spine moves like an S. His head turns up to 150 degrees.
+- **Power, walls and ceilings:** 2.2 m/s on rough surfaces, on the ceiling too. The change from floor to wall to ceiling goes without a stop, and the camera turns softly with him, never upside down. On smooth paint the pads squeak and slip slowly, so there is time to save oneself. New: he can jump from wall to wall (4 m) and hang by one hand.
+- **Trick:** let go of the ceiling exactly above a guard. The landing counts as a blow from behind.
+- **Weakness:** weak on the ground. Water makes his hands slip.
+- **Only he:** answers all questions hanging upside down. When he gets bread, he sticks it to the wall and eats it later.
+
+## 5. Ghawwas, the diver
+
+- **Real animals:** seal, sea lion, manta ray. **Details:** wet deep teal skin, cream belly, pale spots along the sides, three gill slits on each side of the neck with dark red inside, big dark eyes with a silver ring, low fins at forearms and calves, small webs between the fingers.
+- **Extra bones:** three for the gills, one for each of the four fins, one for the throat.
+- **Movement:** on land heavy, slow, with hanging shoulders, and every step makes a wet sound. In the water a different being: arms at the body, a wave goes from the chest to the feet, he turns around himself, glides 3 m after each stroke. The fins open only in water. The gills open and close when he breathes. In the deep his eyes get bigger.
+- **Power, the water:** 5 m/s, dives without needing air, turns in every direction. He leaves a trail of bubbles, light moves over his back. New: a **wave**. He gathers the water with both arms and pushes it: it puts out fire, moves boxes, and throws guards over. On land he can do it once after each swim, with the water that is still on him.
+- **Trick:** swim fast upwards, and he shoots 2 m out of the water onto the walkway.
+- **Weakness:** slow on dry ground. In the furnace hall his skin gets dry and he has to stop to breathe.
+- **Only he:** draws small fish on every wet glass wall.
+
+## 6. Modarra, the shield
+
+- **Real animals:** pangolin, rhinoceros. **Details:** bronze-brown plates of bone in rows like roof tiles, black burned edges, dark grey soft skin at chest, belly, face and inner elbows, brown calm eyes under one big plate on the head, old healed burns.
+- **Extra bones:** eight for groups of plates: shoulders, upper back, lower back, forearms, thighs. They slide over each other when he bends, and stand up when he takes cover.
+- **Movement:** the heaviest walk in the game after Haddad, but calmer: wide, flat steps, no swing. One hears the plates like old wood. When somebody small stands next to him, he turns so that he is between him and the danger. By himself, without a button.
+- **Power, the shield:** hold Use: he crosses his forearms, drops the head, and all plates close from the shoulders down, one row after the other, in 0.3 seconds. Fire flows around him, and one sees the cool shadow behind his back. He can walk with it (1.2 m/s). Each hit makes the edges of the plates glow. New: when they glow bright, let go, and he **gives everything back** in one push that opens doors and knocks over guards.
+- **Trick:** close the shield in the last moment (0.2 seconds) before a blow, and the attacker is thrown back.
+- **Weakness:** open from behind. Cannot jump, only climb.
+- **Only he:** holds his hand over the boy's head when it drips from the ceiling.
+
+## 7. Sada, the listener
+
+- **Real animals:** bat, fennec fox, barn owl. **Details:** short velvet fur, black with a touch of violet, no eyes at all, only smooth fur, big ribbed ears with grey-pink skin where light shines through and one sees fine veins, small folded nose, pale scar across the chest.
+- **Extra bones:** three for each ear, two for the nose, one for the throat.
+- **Movement:** light, on the balls of her feet, without a sound. Her ears never rest: each one turns by itself, and always towards the loudest thing in the room. The head follows later. She touches walls with the back of her hand. A loud noise makes her whole body smaller, and she covers her ears.
+- **Power, the call:** she opens her mouth, the ears go forward, and a ring of sound runs through the room. Everything it touches becomes a thin pale line, first near, then far, for 4 seconds. Moving things leave a trail. Behind thin walls one sees people as soft shapes, and one hears hearts beating. New: hold Hit for a **narrow, loud call**: it cracks glass, makes lamps jump out, and makes a guard dizzy.
+- **Trick:** listen without calling. Who stands still for 2 seconds sees every sound in the room as a small ring, without giving herself away.
+- **Weakness:** loudspeakers, alarms and steam blind her. Very light.
+- **Only she:** hears the boy's stomach before he does and hands him the bread.
+
+## 8. Akkal, the eater
+
+- **Real animals:** fire salamander, bullfrog. **Details:** wet black skin with big yellow spots, soft folds, a mouth from one side of the face to the other, small friendly orange eyes, a throat pouch, short thick fingers, drops that really run down.
+- **Extra bones:** three for the jaw and lips, two for the throat pouch, two for the belly, four for the tongue.
+- **Movement:** he waddles, the belly swings half a step later, his feet make sucking sounds. He is quicker than one thinks when there is food. He tastes the air with his tongue. When he is happy, the whole body wobbles from bottom to top.
+- **Power, the spit:** the throat fills up like a balloon (0.4 seconds), the cheeks bulge, and the drop flies in a curve, up to 5 m, with a small line on the floor that shows where it lands. Thin steel glows, bubbles, runs down and leaves a hole one can look through and walk through. On the floor it is glue for 6 seconds. It costs food: one piece of bread is two shots. New: he can **swallow** something (a key, a battery, a small box) and spit it out somewhere else, wet but fine.
+- **Trick:** glue on the wall, and other monsters and boxes stick to it for a moment.
+- **Weakness:** without food only a sad burp. Slow uphill.
+- **Only he:** has an opinion about everything he eats. Twelve different faces.
+
+## 9. Haffar, the digger
+
+- **Real animals:** mole, naked mole rat, badger. **Details:** thick wrinkled pink-grey skin, dry brown earth on arms, knees and feet, scratches on the shoulders, tiny dark eyes, a broad hard nose, two short front teeth, claws like small shovels with worn edges.
+- **Extra bones:** one for each of the ten claws, two for the nose, two for the big neck folds.
+- **Movement:** almost no neck, so he turns his whole upper body. Walks on the outer edges of his feet, with the hands half closed, because of the claws. The nose always works. He grumbles in time with his steps. When he digs, he is suddenly elegant: right, left, right, shoulders like a machine, and the earth flies backwards between his legs.
+- **Power, digging:** through soft ground and soft walls, 2 m/s. From outside one sees a hill of earth that runs through the room. Inside, the camera goes with him into a small warm tunnel, where roots, old bones and lost spoons stick in the wall. He smells good ways as a warm shine. New: he shoots up **under** something and throws it over: a guard, a box, a friend.
+- **Trick:** dig in a circle under a heavy thing, and the floor gives way.
+- **Weakness:** bad eyes: far away everything is blurred for the player. Concrete is a wall. After coming up he needs a second.
+- **Only he:** comes up in the wrong place, looks around, says something very short, and goes down again.
+
+## 10. Bahet, the one who disappears
+
+- **Real animals:** chameleon, octopus, heron. **Details:** very thin, chalk-white skin with a faint pattern like marble, two big round pale eyes with fine rings of wrinkles that move separately, a low soft crest, on the left shoulder and the right forearm already a piece of wall copied on the skin.
+- **Extra bones:** one for each eye, four for the crest, two for the long neck.
+- **Movement:** slow and exact like a heron. A foot comes up, stops in the air, and is put down without a sound. The long fingers feel first. When he is afraid, he makes himself flat. His two eyes look in two directions, and both at once at bread.
+- **Power, vanishing:** as soon as he stands still, the picture of the wall runs over his skin from the feet to the head in 0.6 seconds, in small patches like an octopus. Eyes go last. When somebody walks past, one sees only a thin shimmer. Moving slowly (stick lightly) keeps half of it. New: he can touch **one** thing or friend and make him vanish too, as long as both stand still.
+- **Trick:** stand in front of a poster or a screen, and he copies it. The guards salute the director, who is not there.
+- **Weakness:** cannot fight. Wet or dusty, one sees his outline.
+- **Only he:** when he is embarrassed, he takes on the pattern of the floor.
+
+## Two together: powers that belong together
+
+For the friend story, and for good players alone who change quickly. Each pair has one common move. Let the players find them, without any text.
+
+| Pair | What happens |
+|---|---|
+| Haddad and Khatef | Haddad throws Khatef. He is already running when he lands |
+| Haddad and Motasalleq | Haddad lifts him up to places where the wall is not rough |
+| Saeq and Ghawwas | The wave carries the spark through the whole room |
+| Modarra and Saeq | The shield is charged. Whoever touches it sits down |
+| Ghawwas and Modarra | Water on hot plates: a cloud of steam to hide in |
+| Sada and Bahet | He is invisible, she tells him who is behind the wall |
+| Akkal and Motasalleq | Glue on smooth paint makes it climbable |
+| Haffar and Bahet | Come up, stand still, be gone |
+| Haffar and Haddad | One digs under the wall, one hits it. It falls in one piece |
+| Akkal and Haddad | Haddad throws the bread. From very far |
+
+## The people
+
+The boy, the friend, the professor, the director and the guards need the same care: faces with 12 to 15 expressions (joy, fear, doubt, anger, "I did not do that", chewing), eyes that follow, breathing that fits to running. The two boys move differently: the boy leads with his chest and looks back seldom, the friend leads with his head and looks back often. When they stand next to each other for a while, they push each other a little.
+
+## Order and proof for every monster
+
+1. Build him from the picture. Render sheet beside the picture.
+2. Bones, and the sheet with 20 extreme poses.
+3. Standing, walking, running. A film of 10 seconds from the front and the side.
+4. His power, all four stages. A film at normal speed and one four times slower.
+5. Into the game, in an empty grey room with a wall, a box, a step, water and a guard. I play with him on my phone.
+6. Only when he is fun **there**, he goes into his chapter.
+
+Measure and write down for each monster: feet sliding in centimetres, answer to a button in seconds, triangles, number of bones, megabytes, and pictures a second on a phone. The limits from Part 2 stay: 15,000 triangles, small pictures. Realism comes from good shapes, good baked wrinkles, good light and good movement, not from more triangles.
+
+**Now start with step 1 of Part 13.**
